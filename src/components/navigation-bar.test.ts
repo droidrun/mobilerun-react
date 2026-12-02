@@ -33,3 +33,8 @@ test('disabled reaches every button', async () => {
   expect((await render(true)).buttons.every(b => b.props.disabled === true)).toBe(true);
   expect((await render(false)).buttons.some(b => b.props.disabled === true)).toBe(false);
 });
+
+test('every nav button is type=button so a host form is not submitted', async () => {
+  const { buttons: found } = await render();
+  expect(found.map(b => b.props.type)).toEqual(['button', 'button', 'button']);
+});

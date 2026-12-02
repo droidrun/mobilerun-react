@@ -34,6 +34,7 @@ export function NavigationBar({ onAction, className, disabled, labels }: Navigat
         {keys.map(({ keycode, Icon, label }) => (
           <Button
             key={keycode}
+            type="button"
             variant="ghost"
             size="icon"
             disabled={disabled}
