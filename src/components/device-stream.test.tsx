@@ -24,6 +24,12 @@ describe('labels', () => {
       publishPermissionDenied: 'Microphone or camera permission denied',
       publishNotAllowed: 'Publishing is not allowed',
       publishFailed: 'Could not publish inputs',
+      back: 'Back',
+      home: 'Home',
+      recentApps: 'Recent apps',
+      resume: 'Resume device',
+      stopped: 'Device stopped',
+      starting: 'Starting',
     });
     expect(resolveDeviceStreamLabels({ retry: undefined, unavailable: 'x' })).toMatchObject({ retry: 'Retry', unavailable: 'x' });
   });
@@ -57,4 +63,64 @@ describe('labels', () => {
 
 test('the component root carries the class the scoped CSS variables hang on', () => {
   expect(renderToStaticMarkup(<DeviceStream hasControl />)).toContain('mobilerun-device-stream');
+});
+
+describe('navigation row and stopped device', () => {
+  const url = 'wss://example.invalid/s';
+  const german = { back: 'Zurück', home: 'Start', recentApps: 'Letzte Apps', resume: 'Gerät starten', stopped: 'Gerät gestoppt' };
+
+  test('a stream URL shows Back, Home and Recent apps under the video, disabled until connected', () => {
+    const html = renderToStaticMarkup(<DeviceStream hasControl streamUrl={url} tokenProvider={async () => 'k'} />);
+    expect(html).toContain('mobilerun-navigation-bar');
+    for (const name of ['Back', 'Home', 'Recent apps']) expect(html).toContain(`aria-label="${name}"`);
+    const row = html.slice(html.indexOf('mobilerun-navigation-bar'));
+    expect(row.match(/<button[^>]*disabled=""/g)).toHaveLength(3);
+    expect(html.indexOf('device-stream-wrapper')).toBeLessThan(html.indexOf('mobilerun-navigation-bar'));
+  });
+
+  test('hideNavigation removes the row', () => {
+    const html = renderToStaticMarkup(<DeviceStream hasControl hideNavigation streamUrl={url} tokenProvider={async () => 'k'} />);
+    expect(html).not.toContain('mobilerun-navigation-bar');
+  });
+
+  test('without a stream URL there is no row', () => {
+    expect(renderToStaticMarkup(<DeviceStream hasControl />)).not.toContain('mobilerun-navigation-bar');
+  });
+
+  test('a stopped device shows the pill and the Play button and never mounts the stream or the row', () => {
+    const html = renderToStaticMarkup(
+      <DeviceStream hasControl streamUrl={url} deviceState="stopped" onResume={async () => {}} />,
+    );
+    expect(html).toContain('Device stopped');
+    expect(html).toContain('aria-label="Resume device"');
+    expect(html).not.toContain('device-stream-wrapper');
+    expect(html).not.toContain('mobilerun-navigation-bar');
+  });
+
+  test('a stopped device without onResume shows the pill only', () => {
+    const html = renderToStaticMarkup(<DeviceStream hasControl deviceState="stopped" />);
+    expect(html).toContain('Device stopped');
+    expect(html).not.toContain('Resume device');
+  });
+
+  test('another device state leaves the stream in place', () => {
+    const html = renderToStaticMarkup(
+      <DeviceStream hasControl streamUrl={url} deviceState="ready" tokenProvider={async () => 'k'} />,
+    );
+    expect(html).toContain('device-stream-wrapper');
+    expect(html).not.toContain('Device stopped');
+  });
+
+  test('labels replace the new texts', () => {
+    const stopped = renderToStaticMarkup(
+      <DeviceStream hasControl deviceState="stopped" onResume={async () => {}} labels={german} />,
+    );
+    expect(stopped).toContain('Gerät gestoppt');
+    expect(stopped).toContain('aria-label="Gerät starten"');
+    const live = renderToStaticMarkup(
+      <DeviceStream hasControl streamUrl={url} tokenProvider={async () => 'k'} labels={german} />,
+    );
+    for (const name of ['Zurück', 'Start', 'Letzte Apps']) expect(live).toContain(`aria-label="${name}"`);
+    expect(live).not.toContain('aria-label="Back"');
+  });
 });

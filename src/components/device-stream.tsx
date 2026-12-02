@@ -15,6 +15,8 @@ import { STREAM_RECONNECT_MAX_ATTEMPTS } from '../lib/stream-reconnect';
 import { RemoteControl, type DeviceStreamHandle, type RemoteControlHandle } from './remote-control';
 import { PublishControls } from './publish-controls';
 import { INITIAL_PUBLISH_STATE, PublishError, publishCapabilitiesKey, type PublishKind, type DevicePublishCapabilities, type PublishState, type PublishErrorEvent } from '../lib/publish';
+import { DeviceStopped } from './device-stopped';
+import { NavigationBar } from './navigation-bar';
 import { StreamStatusPill } from './stream-status-pill';
 import { StreamUnavailable } from './stream-unavailable';
 import { useStaticTokenWarning } from '../hooks/use-static-token-warning';
@@ -27,6 +29,23 @@ export interface DeviceStreamProps {
   /** Hide the built-in floating microphone/camera pill. Headless ref methods remain available. */
   hidePublishControls?: boolean;
   streamUrl?: string;
+  /**
+   * The device's API `state`, e.g. `state` from `useDeviceStream`. `"stopped"` shows the stopped
+   * screen (pill and, with `onResume`, a Play button) and never opens the stream, even when
+   * `streamUrl` is set. Any other value, or none, leaves the stream behaviour unchanged.
+   */
+  deviceState?: string;
+  /**
+   * Called when the Play button of a stopped device is clicked, e.g. `resume` from
+   * `useDeviceStream`. The pill reads "Starting" until `deviceState` changes; a rejection brings
+   * the button back. Without it a stopped device shows no button.
+   */
+  onResume?: () => Promise<void>;
+  /**
+   * Hide the built-in Back / Home / Recent apps row under the screen, for consumers that render
+   * their own.
+   */
+  hideNavigation?: boolean;
   /**
    * @deprecated Device token (legacy). Use `tokenProvider` for a fresh stream token
    * on every connection attempt. Logs one console warning per mount.
@@ -83,6 +102,9 @@ export const DeviceStream = forwardRef<DeviceStreamHandle | RemoteControlHandle,
     onPublishStateChange,
     hidePublishControls = false,
     streamUrl,
+    deviceState,
+    onResume,
+    hideNavigation = false,
     streamToken,
     tokenProvider,
     onError,
@@ -201,59 +223,78 @@ export const DeviceStream = forwardRef<DeviceStreamHandle | RemoteControlHandle,
 
   const reconnectLabel = reconnectPillLabel(labels.disconnected, attempt, STREAM_RECONNECT_MAX_ATTEMPTS);
 
-  return (
-    <div
-      className={cn(
-        'mobilerun-device-stream relative w-full h-full flex items-center justify-center bg-background overflow-hidden',
-        className,
-      )}
-    >
-      {!streamUrl ? (
+  const stopped = deviceState === 'stopped';
+  const streaming = !stopped && !!streamUrl && status !== 'unavailable';
+  const streamLive = connected && status === 'connected';
+  const navDisabled = !streamLive || !hasControl;
+
+  const renderScreen = () => {
+    if (stopped) return <DeviceStopped labels={labels} onResume={onResume} />;
+    if (!streamUrl) {
+      return (
         <>
           <Smartphone className="w-12 h-12 text-muted-foreground/30" />
           <StreamStatusPill label={placeholderLabel ?? labels.connecting} />
         </>
-      ) : status === 'unavailable' ? (
-        <StreamUnavailable labels={labels} onRetry={retry} />
-      ) : (
-        <>
-          <div className="device-stream-wrapper w-full h-full flex items-center justify-center relative">
-            <RemoteControl
-              ref={remoteRef}
-              publishCapabilities={publishCapabilities}
-              onPublishStateChange={updatePublishState}
-              onPublishError={onPublishError}
-              onPublishKindsChange={setOfferedKinds}
-              key={streamKey}
-              url={activeTarget.url ?? streamUrl}
-              token={activeTarget.token}
-              tokenProvider={tokenProvider}
-              allowOffline={allowOffline}
-              className="w-full h-full"
-              onConnectionStateChange={handleConnectionStateChange}
-              onConnectionFailed={onConnectionFailed}
-              onConnectionAttemptStarted={() => { attemptIndex.current = attempt + 1; onConnectionAttemptStarted(); }}
-              placeholderLabel={status === 'reconnecting' ? reconnectLabel : (placeholderLabel ?? labels.connecting)}
-              muted={muted}
-              onPeerConnectionChange={onPeerConnectionChange}
-            />
-          </div>
+      );
+    }
+    if (status === 'unavailable') return <StreamUnavailable labels={labels} onRetry={retry} />;
+    return (
+      <>
+        <div className="device-stream-wrapper w-full h-full flex items-center justify-center relative">
+          <RemoteControl
+            ref={remoteRef}
+            publishCapabilities={publishCapabilities}
+            onPublishStateChange={updatePublishState}
+            onPublishError={onPublishError}
+            onPublishKindsChange={setOfferedKinds}
+            key={streamKey}
+            url={activeTarget.url ?? streamUrl}
+            token={activeTarget.token}
+            tokenProvider={tokenProvider}
+            allowOffline={allowOffline}
+            className="w-full h-full"
+            onConnectionStateChange={handleConnectionStateChange}
+            onConnectionFailed={onConnectionFailed}
+            onConnectionAttemptStarted={() => { attemptIndex.current = attempt + 1; onConnectionAttemptStarted(); }}
+            placeholderLabel={status === 'reconnecting' ? reconnectLabel : (placeholderLabel ?? labels.connecting)}
+            muted={muted}
+            onPeerConnectionChange={onPeerConnectionChange}
+          />
+        </div>
 
-          <PublishControls capabilities={publishCapabilities} offeredKinds={offeredKinds} hidden={hidePublishControls} connected={connected && status === 'connected'}
-            state={publishState} labels={labels}
-            start={options => remoteRef.current!.startPublish(options)}
-            stop={() => remoteRef.current?.stopPublish() ?? Promise.resolve()} />
+        <PublishControls capabilities={publishCapabilities} offeredKinds={offeredKinds} hidden={hidePublishControls} connected={streamLive}
+          state={publishState} labels={labels}
+          start={options => remoteRef.current!.startPublish(options)}
+          stop={() => remoteRef.current?.stopPublish() ?? Promise.resolve()} />
 
-          {/* Overlay block when controls are disabled (toggled via header switch) */}
-          {!hasControl && (
-            <div
-              className="absolute inset-0 z-50 bg-transparent cursor-default"
-              // stopPropagation blocks clicks but allows scrolling if needed
-              onMouseDown={(e) => e.stopPropagation()}
-              onTouchStart={(e) => e.stopPropagation()}
-            />
-          )}
-        </>
+        {/* Overlay block when controls are disabled (toggled via header switch) */}
+        {!hasControl && (
+          <div
+            className="absolute inset-0 z-50 bg-transparent cursor-default"
+            // stopPropagation blocks clicks but allows scrolling if needed
+            onMouseDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
+          />
+        )}
+      </>
+    );
+  };
+
+  return (
+    <div
+      className={cn(
+        'mobilerun-device-stream relative w-full h-full flex flex-col bg-background overflow-hidden',
+        className,
+      )}
+    >
+      <div className="relative flex min-h-0 w-full flex-1 items-center justify-center">{renderScreen()}</div>
+      {streaming && !hideNavigation && (
+        <NavigationBar
+          labels={labels}
+          disabled={navDisabled}
+          onAction={keycode => remoteRef.current?.sendSystemKey(keycode)}
+        />
       )}
     </div>
   );

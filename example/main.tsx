@@ -8,13 +8,11 @@ import { createRoot } from 'react-dom/client';
 // Import straight from source so Bun transpiles + HMRs the package as you edit.
 import {
   DeviceStream,
-  NavigationBar,
   TaskApproval,
   useDeviceStream,
   useTaskApproval,
   type ApprovalDecision,
   type PendingApproval,
-  type RemoteControlHandle,
   type StreamError,
 } from '../src/index';
 // Prebuilt themed stylesheet (run `bun run build:css` once to generate it).
@@ -141,10 +139,8 @@ const HARNESS_CSS = `
     display: flex; flex-direction: column;
   }
   .phone-stage { flex: 1; min-height: 0; position: relative; }
-  /* nav bar top seam: hairline highlight against the black screen */
   .approval-device { height: 100%; display: flex; justify-content: center; }
   .approval-device .phone { height: 100%; width: auto; max-width: 100%; }
-  .device-nav { border-top: none !important; box-shadow: inset 0 0.5px 0 rgba(255,255,255,.06); }
   /* bottom sheet below md (767px = the component's max-md breakpoint); no styles on desktop */
   @media (max-width: 767px) {
     .sheet-backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; background: rgba(0,0,0,.45); }
@@ -154,15 +150,12 @@ const HARNESS_CSS = `
   }
 `;
 
-type NavAction = 'BACK' | 'HOME' | 'RECENT';
-
-/** Bordered phone frame: live stream filling the screen, NavigationBar docked below. */
-function DeviceChrome({ onNav, children }: { onNav: (a: NavAction) => void; children: React.ReactNode }) {
+/** Bordered phone frame: the stream (with its built-in navigation row) fills the black screen. */
+function DeviceChrome({ children }: { children: React.ReactNode }) {
   return (
     <div className="phone">
       <div className="phone-screen">
         <div className="phone-stage">{children}</div>
-        <NavigationBar onAction={onNav} className="device-nav" />
       </div>
     </div>
   );
@@ -214,7 +207,7 @@ function SdkStream({
     [apiKey, baseURL],
   );
   // `fromId` makes no request; a fresh handle each render is fine, the hook keys by id.
-  const { streamUrl, state, error, isLoading, refetch } = useDeviceStream({
+  const { streamUrl, state, error, isLoading, refetch, resume } = useDeviceStream({
     device: sdk.devices.fromId(deviceId),
   });
 
@@ -230,13 +223,12 @@ function SdkStream({
 
   React.useEffect(() => onStatus({ state, error, isLoading }), [state, error, isLoading, onStatus]);
 
-  const streamRef = useRef<RemoteControlHandle>(null);
-
   return (
-    <DeviceChrome onNav={(a) => streamRef.current?.sendSystemKey(a)}>
+    <DeviceChrome>
       <DeviceStream
-        ref={streamRef}
         streamUrl={streamUrl}
+        deviceState={state}
+        onResume={resume}
         tokenProvider={getFreshStreamToken}
         hasControl={hasControl}
         muted={muted}
@@ -458,7 +450,6 @@ function App() {
   const [streamUrl, setStreamUrl] = useState('');
   const [streamToken, setStreamToken] = useState('');
   const [applied, setApplied] = useState<{ url?: string; token?: string }>({});
-  const manualStreamRef = useRef<RemoteControlHandle>(null);
 
   // Shared controls
   const [hasControl, setHasControl] = useState(true);
@@ -477,14 +468,13 @@ function App() {
           onStatus={onStatus}
         />
       ) : (
-        <DeviceChrome onNav={() => {}}>
+        <DeviceChrome>
           <DeviceStream hasControl={hasControl} placeholderLabel="enter API key + device id" />
         </DeviceChrome>
       )
     ) : (
-      <DeviceChrome onNav={(a) => manualStreamRef.current?.sendSystemKey(a)}>
+      <DeviceChrome>
         <DeviceStream
-          ref={manualStreamRef}
           streamUrl={applied.url}
           streamToken={applied.token}
           hasControl={hasControl}

@@ -26,6 +26,8 @@ export interface SdkDeviceHandle {
   api?: unknown;
   /** Re-fetches the device and resolves with its current info. */
   refresh(): PromiseLike<SdkDevice>;
+  /** Resumes a stopped device (SDK 6.2+). Handles without it make the hook return no `resume`. */
+  resume?(options?: { waitReady?: boolean; readyTimeoutMs?: number }): PromiseLike<unknown>;
 }
 
 interface UseDeviceStreamBase {
@@ -76,6 +78,13 @@ export interface UseDeviceStreamResult {
    * `<DeviceStream onStreamHealed={refetch} />` so a reconnect pulls a fresh URL.
    */
   refetch: () => void;
+  /**
+   * Resumes the stopped device and re-fetches its state, resolving once the device is ready
+   * (`Device.resume`, SDK 6.2+). Pass it to `<DeviceStream onResume={resume} />` together with
+   * `deviceState={state}`. Rejects with the API's error, e.g. for a device that cannot be resumed.
+   * Undefined on the `{ client, deviceId }` path and for handles without `resume`.
+   */
+  resume?: () => Promise<void>;
 }
 
 /**
@@ -122,6 +131,16 @@ export function useDeviceStream({
   // Bumping this triggers a re-fetch without changing the polling cadence.
   const [fetchEpoch, setFetchEpoch] = useState(0);
   const refetch = useCallback(() => setFetchEpoch((e) => e + 1), []);
+
+  const hasResume = !!deviceHandle?.resume;
+  const handleRef = useRef(deviceHandle);
+  handleRef.current = deviceHandle;
+  // Keyed like the fetch effect: a fresh handle per render keeps the same function.
+  const resumeCallback = useCallback(async () => {
+    await handleRef.current?.resume?.();
+    refetch();
+  }, [source, targetId, refetch]);
+  const resume = hasResume ? resumeCallback : undefined;
 
   useEffect(() => {
     if (!enabled || !targetId) {
@@ -173,5 +192,6 @@ export function useDeviceStream({
     isLoading,
     error,
     refetch,
+    resume,
   };
 }

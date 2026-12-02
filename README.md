@@ -39,7 +39,7 @@
   <li><code>DeviceStream</code> — video, touch, keyboard control and automatic reconnects.</li>
   <li><code>useDeviceStream</code> — stream URL and device state, with boot polling.</li>
   <li><code>TaskApproval</code> / <code>useTaskApproval</code> — approval cards and decisions.</li>
-  <li><code>NavigationBar</code> / <code>StreamStatusPill</code> — stream controls and status.</li>
+  <li><code>NavigationBar</code> / <code>StreamStatusPill</code> — the Back / Home / Recent apps row (built into <code>DeviceStream</code>) and the status pill.</li>
   <li><code>RemoteControl</code> — lower-level stream and input control.</li>
   <li>Prebuilt stylesheet — themeable with CSS variables.</li>
 </ul>
@@ -134,6 +134,32 @@ React to failures and white-label the texts:
 device or a refused origin; browsers cannot see the HTTP status), `disconnected` (an open session
 dropped, including the 30-minute server cap) or `unknown`. `final: true` means retries stopped and
 the Retry button is showing. `labels` replaces every text the component renders.
+
+## Navigation row and stopped devices
+
+With a `streamUrl`, `DeviceStream` shows a dark Back / Home / Recent apps row inside the screen under
+the video; it sends `BACK`, `HOME` and `RECENT` to the device and is disabled while the stream is not
+connected or `hasControl` is false. Set `hideNavigation` if you render your own row.
+
+Pass the device's `state` as `deviceState`. While it is `stopped` the stream is not opened: the screen
+shows a "Device stopped" pill and, when you pass `onResume`, a round Play button. A click calls
+`onResume` and the pill reads "Starting" until `deviceState` changes; a rejected `onResume` brings the
+button back. `useDeviceStream({ device })` returns a `resume()` for it (SDK 6.2+; `undefined` on the
+`{ client, deviceId }` path).
+
+```tsx
+const { streamUrl, state, resume, refetch } = useDeviceStream({ device });
+return (
+  <DeviceStream
+    streamUrl={streamUrl}
+    deviceState={state}
+    onResume={resume}
+    tokenProvider={getFreshStreamToken}
+    hasControl
+    onStreamHealed={refetch}
+  />
+);
+```
 
 ## Microphone and camera publishing
 

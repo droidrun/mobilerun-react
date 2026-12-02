@@ -151,3 +151,37 @@ for (const status of [408, 429, 503]) {
     unmount();
   });
 }
+
+test('resume calls the handle once, then refetches the device', async () => {
+  const refresh = mock(async () => info);
+  const resume = mock(async () => ({}));
+  const { render } = await harness();
+  const first = render({ device: { id: 'dev_1', refresh, resume }, pollIntervalMs: 0 });
+  await tick();
+  expect(refresh).toHaveBeenCalledTimes(1);
+  await first.resume!();
+  expect(resume).toHaveBeenCalledTimes(1);
+  render({ device: { id: 'dev_1', refresh, resume }, pollIntervalMs: 0 });
+  await tick();
+  expect(refresh).toHaveBeenCalledTimes(2);
+});
+
+test('a rejected resume rejects and does not refetch', async () => {
+  const refresh = mock(async () => info);
+  const resume = mock(async () => { throw new Error('unsupported'); });
+  const { render } = await harness();
+  const first = render({ device: { id: 'dev_1', refresh, resume }, pollIntervalMs: 0 });
+  await tick();
+  await expect(first.resume!()).rejects.toThrow('unsupported');
+  render({ device: { id: 'dev_1', refresh, resume }, pollIntervalMs: 0 });
+  await tick();
+  expect(refresh).toHaveBeenCalledTimes(1);
+});
+
+test('resume is undefined without a handle method and on the client path', async () => {
+  const { render } = await harness();
+  const handle = render({ device: { id: 'dev_1', refresh: async () => info }, pollIntervalMs: 0 });
+  const client = render({ client: { devices: { retrieve: async () => info } }, deviceId: 'dev_1', pollIntervalMs: 0 });
+  expect(handle.resume).toBeUndefined();
+  expect(client.resume).toBeUndefined();
+});

@@ -8,7 +8,8 @@ Drop a live, controllable cloud device (iOS/ Android) into any React app:
 - **`useDeviceStream()`** — resolves a device's stream URL and state from
   [`@mobilerun/sdk`](https://www.npmjs.com/package/@mobilerun/sdk), polling while it boots.
 - **`<TaskApproval />`** + **`useTaskApproval()`** — show a task's pending human approval (e.g. "enter payment card X into app Y") with a countdown and Approve/Deny buttons. See [Task approvals](task-approvals.md).
-- **`<NavigationBar />`**, **`<StreamStatusPill />`**, **`<RemoteControl />`** — the surrounding chrome and a lower-level escape hatch.
+- **`<NavigationBar />`**, **`<StreamStatusPill />`**, **`<RemoteControl />`** — the surrounding chrome and a lower-level escape hatch. `DeviceStream` already renders the `NavigationBar` (Back / Home / Recent apps) under the video; `hideNavigation` removes it.
+- **Stopped devices** — `deviceState="stopped"` shows a "Device stopped" pill and, with `onResume`, a round Play button instead of opening the stream. `useDeviceStream({ device })` returns `resume` for it (SDK 6.2+).
 - **Prebuilt stylesheet** — no Tailwind setup required, themeable via CSS variables.
 - **Typed** — ships its own `.d.ts`; React and the SDK are peer dependencies.
 

@@ -79,6 +79,18 @@ export interface DeviceStreamLabels {
   publishPermissionDenied: string;
   publishNotAllowed: string;
   publishFailed: string;
+  /** Tooltip and accessible name of the Back button in the navigation row. Default `Back`. */
+  back: string;
+  /** Tooltip and accessible name of the Home button in the navigation row. Default `Home`. */
+  home: string;
+  /** Tooltip and accessible name of the Recent apps button in the navigation row. Default `Recent apps`. */
+  recentApps: string;
+  /** Tooltip and accessible name of the Play button on a stopped device. Default `Resume device`. */
+  resume: string;
+  /** Pill while the device is stopped. Default `Device stopped`. */
+  stopped: string;
+  /** Pill after the Play button was clicked, until the device state changes. Default `Starting`. */
+  starting: string;
 }
 
 const DEFAULT_DEVICE_STREAM_LABELS: DeviceStreamLabels = {
@@ -94,6 +106,12 @@ const DEFAULT_DEVICE_STREAM_LABELS: DeviceStreamLabels = {
   publishPermissionDenied: 'Microphone or camera permission denied',
   publishNotAllowed: 'Publishing is not allowed',
   publishFailed: 'Could not publish inputs',
+  back: 'Back',
+  home: 'Home',
+  recentApps: 'Recent apps',
+  resume: 'Resume device',
+  stopped: 'Device stopped',
+  starting: 'Starting',
 };
 
 /** Fills every label the integrator left out (or set to undefined) with its English default. */
@@ -111,7 +129,12 @@ export function resolveDeviceStreamLabels(overrides?: Partial<DeviceStreamLabels
     publishPermissionDenied: overrides?.publishPermissionDenied ?? DEFAULT_DEVICE_STREAM_LABELS.publishPermissionDenied,
     publishNotAllowed: overrides?.publishNotAllowed ?? DEFAULT_DEVICE_STREAM_LABELS.publishNotAllowed,
     publishFailed: overrides?.publishFailed ?? DEFAULT_DEVICE_STREAM_LABELS.publishFailed,
-
+    back: overrides?.back ?? DEFAULT_DEVICE_STREAM_LABELS.back,
+    home: overrides?.home ?? DEFAULT_DEVICE_STREAM_LABELS.home,
+    recentApps: overrides?.recentApps ?? DEFAULT_DEVICE_STREAM_LABELS.recentApps,
+    resume: overrides?.resume ?? DEFAULT_DEVICE_STREAM_LABELS.resume,
+    stopped: overrides?.stopped ?? DEFAULT_DEVICE_STREAM_LABELS.stopped,
+    starting: overrides?.starting ?? DEFAULT_DEVICE_STREAM_LABELS.starting,
   };
 }
 
