@@ -172,6 +172,7 @@ export const DeviceStream = forwardRef<DeviceStreamHandle | RemoteControlHandle,
   // fresh credentials arriving mid-backoff must not restart the connection
   // early (RemoteControl reconnects in place on a url prop change), so
   // RemoteControl below renders from `activeTarget`, never the raw props.
+  const stopped = deviceState === 'stopped';
   const target = useMemo(() => ({ url: streamUrl, token: streamToken }), [streamUrl, streamToken]);
   const {
     streamKey,
@@ -188,7 +189,7 @@ export const DeviceStream = forwardRef<DeviceStreamHandle | RemoteControlHandle,
     onError,
     target,
     targetKey: `${streamUrl ?? ''}|${streamToken ?? ''}`,
-    enabled: !!streamUrl,
+    enabled: !!streamUrl && !stopped,
     watchdogFromSocket: true,
   });
 
@@ -200,6 +201,11 @@ export const DeviceStream = forwardRef<DeviceStreamHandle | RemoteControlHandle,
     setPublishState(state);
     setConnected(false);
   }, [streamKey, streamUrl, capabilitiesKey]);
+
+  // The stream is unmounted while stopped; do not keep reporting the old connection.
+  useEffect(() => {
+    if (stopped) setConnected(false);
+  }, [stopped]);
 
   const handleConnectionStateChange = useCallback(
     (connected: boolean) => {
@@ -223,7 +229,6 @@ export const DeviceStream = forwardRef<DeviceStreamHandle | RemoteControlHandle,
 
   const reconnectLabel = reconnectPillLabel(labels.disconnected, attempt, STREAM_RECONNECT_MAX_ATTEMPTS);
 
-  const stopped = deviceState === 'stopped';
   const streaming = !stopped && !!streamUrl && status !== 'unavailable';
   const streamLive = connected && status === 'connected';
   const navDisabled = !streamLive || !hasControl;

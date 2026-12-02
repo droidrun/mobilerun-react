@@ -31,8 +31,9 @@ async function view() {
     return runner.module.exports.DeviceStopped({ labels, onResume });
   };
   const pill = (tree: unknown) => find(tree, n => typeof n.props?.label === 'string')?.props.label;
+  const icon = (tree: unknown) => find(tree, n => typeof n.props?.label === 'string')?.props.icon;
   const button = (tree: unknown) => find(tree, n => n.props?.['aria-label'] === 'Resume device');
-  return { render, pill, button, stateWrites: () => runner };
+  return { render, pill, icon, button, stateWrites: () => runner };
 }
 
 test('click calls onResume once, hides the button and shows Starting', async () => {
@@ -60,4 +61,13 @@ test('a rejected onResume brings the button back', async () => {
 test('without onResume there is no button', async () => {
   const { render, button } = await view();
   expect(button(render())).toBeUndefined();
+});
+
+test('the stopped pill carries the power icon and the resuming pill the spinner', async () => {
+  const { render, icon, button } = await view();
+  const onResume = () => new Promise<void>(() => {});
+  const first = render(onResume);
+  expect(icon(first)).toBe('power');
+  (button(first)!.props.onClick as () => void)();
+  expect(icon(render(onResume))).toBe('spinner');
 });

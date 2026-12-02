@@ -2,11 +2,13 @@
 // Copyright 2026 Mobilerun
 // SPDX-License-Identifier: Apache-2.0
 
-import { Loader2 } from 'lucide-react';
+import { Loader2, Power } from 'lucide-react';
 import { cn } from '../lib/cn';
 
 interface StreamStatusPillProps {
   label: string;
+  /** Leading icon: a spinning loader (default) or a power symbol for a stopped device. */
+  icon?: 'spinner' | 'power';
   className?: string;
 }
 
@@ -15,7 +17,7 @@ interface StreamStatusPillProps {
  * (a small spinner + label) so the package doesn't depend on the host app's
  * device-loader component.
  */
-export function StreamStatusPill({ label, className }: StreamStatusPillProps) {
+export function StreamStatusPill({ label, icon = 'spinner', className }: StreamStatusPillProps) {
   return (
     <div
       className={cn(
@@ -24,7 +26,9 @@ export function StreamStatusPill({ label, className }: StreamStatusPillProps) {
       )}
     >
       <div className="inline-flex items-center gap-2.5 rounded-full border border-border bg-card/80 px-3 py-1.5 shadow-md backdrop-blur-md">
-        <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
+        {icon === 'power'
+          ? <Power className="h-3.5 w-3.5 text-muted-foreground" />
+          : <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
         <span className="text-xs font-medium text-muted-foreground">{label}</span>
       </div>
     </div>

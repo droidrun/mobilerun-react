@@ -207,7 +207,7 @@ function SdkStream({
     [apiKey, baseURL],
   );
   // `fromId` makes no request; a fresh handle each render is fine, the hook keys by id.
-  const { streamUrl, state, error, isLoading, refetch, resume } = useDeviceStream({
+  const { streamUrl, state, error, isLoading, refetch } = useDeviceStream({
     device: sdk.devices.fromId(deviceId),
   });
 
@@ -228,7 +228,6 @@ function SdkStream({
       <DeviceStream
         streamUrl={streamUrl}
         deviceState={state}
-        onResume={resume}
         tokenProvider={getFreshStreamToken}
         hasControl={hasControl}
         muted={muted}

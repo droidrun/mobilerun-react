@@ -80,20 +80,23 @@ export interface DeviceStreamLabels {
   publishNotAllowed: string;
   publishFailed: string;
   /** Tooltip and accessible name of the Back button in the navigation row. Default `Back`. */
-  back: string;
+  back?: string;
   /** Tooltip and accessible name of the Home button in the navigation row. Default `Home`. */
-  home: string;
+  home?: string;
   /** Tooltip and accessible name of the Recent apps button in the navigation row. Default `Recent apps`. */
-  recentApps: string;
+  recentApps?: string;
   /** Tooltip and accessible name of the Play button on a stopped device. Default `Resume device`. */
-  resume: string;
+  resume?: string;
   /** Pill while the device is stopped. Default `Device stopped`. */
-  stopped: string;
+  stopped?: string;
   /** Pill after the Play button was clicked, until the device state changes. Default `Starting`. */
-  starting: string;
+  starting?: string;
 }
 
-const DEFAULT_DEVICE_STREAM_LABELS: DeviceStreamLabels = {
+/** `DeviceStreamLabels` with every key filled in; what the components render from. */
+export type ResolvedDeviceStreamLabels = Required<DeviceStreamLabels>;
+
+const DEFAULT_DEVICE_STREAM_LABELS: ResolvedDeviceStreamLabels = {
   connecting: 'connecting',
   disconnected: 'reconnecting',
   unavailable: 'device stream unavailable',
@@ -115,7 +118,7 @@ const DEFAULT_DEVICE_STREAM_LABELS: DeviceStreamLabels = {
 };
 
 /** Fills every label the integrator left out (or set to undefined) with its English default. */
-export function resolveDeviceStreamLabels(overrides?: Partial<DeviceStreamLabels>): DeviceStreamLabels {
+export function resolveDeviceStreamLabels(overrides?: Partial<DeviceStreamLabels>): ResolvedDeviceStreamLabels {
   return {
     connecting: overrides?.connecting ?? DEFAULT_DEVICE_STREAM_LABELS.connecting,
     disconnected: overrides?.disconnected ?? DEFAULT_DEVICE_STREAM_LABELS.disconnected,

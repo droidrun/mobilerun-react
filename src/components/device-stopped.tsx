@@ -5,12 +5,12 @@
 import { Play } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '../lib/cn';
-import type { DeviceStreamLabels } from '../lib/stream-error';
+import type { ResolvedDeviceStreamLabels } from '../lib/stream-error';
 import { Button } from './ui/button';
 import { StreamStatusPill } from './stream-status-pill';
 
 interface DeviceStoppedProps {
-  labels: DeviceStreamLabels;
+  labels: ResolvedDeviceStreamLabels;
   /** Without it the view shows only the pill. */
   onResume?: () => Promise<void>;
 }
@@ -41,7 +41,10 @@ export function DeviceStopped({ labels, onResume }: DeviceStoppedProps) {
   };
   return (
     <>
-      <StreamStatusPill label={resuming ? labels.starting : labels.stopped} />
+      <StreamStatusPill
+        label={resuming ? labels.starting : labels.stopped}
+        icon={resuming ? 'spinner' : 'power'}
+      />
       {canResume && (
         <div className="group/resume absolute inset-0 z-2 flex items-center justify-center">
           <Button

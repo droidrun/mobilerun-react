@@ -166,16 +166,23 @@ test('resume calls the handle once, then refetches the device', async () => {
   expect(refresh).toHaveBeenCalledTimes(2);
 });
 
-test('a rejected resume rejects and does not refetch', async () => {
-  const refresh = mock(async () => info);
-  const resume = mock(async () => { throw new Error('unsupported'); });
+test('a failed readiness wait after the write rejects resume and still refetches', async () => {
+  let backend = { ...info, state: 'stopped' };
+  const refresh = mock(async () => backend);
+  const resume = mock(async () => {
+    backend = { ...backend, state: 'ready' };
+    throw new Error('ready timeout');
+  });
   const { render } = await harness();
   const first = render({ device: { id: 'dev_1', refresh, resume }, pollIntervalMs: 0 });
   await tick();
-  await expect(first.resume!()).rejects.toThrow('unsupported');
-  render({ device: { id: 'dev_1', refresh, resume }, pollIntervalMs: 0 });
+  const options = { device: { id: 'dev_1', refresh, resume }, pollIntervalMs: 0 };
+  expect(render(options).state).toBe('stopped');
+  await expect(first.resume!()).rejects.toThrow('ready timeout');
+  render(options);
   await tick();
-  expect(refresh).toHaveBeenCalledTimes(1);
+  expect(refresh).toHaveBeenCalledTimes(2);
+  expect(render(options).state).toBe('ready');
 });
 
 test('resume is undefined without a handle method and on the client path', async () => {

@@ -3,9 +3,17 @@
 
 import { describe, expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { resolveDeviceStreamLabels } from '../lib/stream-error';
+import { resolveDeviceStreamLabels, type DeviceStreamLabels } from '../lib/stream-error';
 import { DeviceStream } from './device-stream';
+import { StreamStatusPill } from './stream-status-pill';
 import { StreamUnavailable } from './stream-unavailable';
+
+// Compile-time: a labels object written against the previous twelve keys stays assignable.
+const previousLabels: DeviceStreamLabels = {
+  connecting: 'a', disconnected: 'b', unavailable: 'c', retry: 'd', microphone: 'e', camera: 'f',
+  stopMicrophone: 'g', stopCamera: 'h', publishStarting: 'i', publishPermissionDenied: 'j',
+  publishNotAllowed: 'k', publishFailed: 'l',
+};
 
 const custom = { unavailable: 'Telefon nicht erreichbar', retry: 'Nochmal', connecting: 'Verbinde', disconnected: 'Getrennt' };
 
@@ -32,6 +40,10 @@ describe('labels', () => {
       starting: 'Starting',
     });
     expect(resolveDeviceStreamLabels({ retry: undefined, unavailable: 'x' })).toMatchObject({ retry: 'Retry', unavailable: 'x' });
+  });
+
+  test('labels written against the previous keys fall back to English for the new ones', () => {
+    expect(resolveDeviceStreamLabels(previousLabels)).toMatchObject({ connecting: 'a', back: 'Back', starting: 'Starting' });
   });
 
   test('the idle and the connecting pill come from labels', () => {
@@ -122,5 +134,17 @@ describe('navigation row and stopped device', () => {
     );
     for (const name of ['Zurück', 'Start', 'Letzte Apps']) expect(live).toContain(`aria-label="${name}"`);
     expect(live).not.toContain('aria-label="Back"');
+  });
+});
+
+describe('status pill icon', () => {
+  test('defaults to the spinner', () => {
+    expect(renderToStaticMarkup(<StreamStatusPill label="x" />)).toContain('animate-spin');
+  });
+
+  test('power shows the power symbol and does not spin', () => {
+    const html = renderToStaticMarkup(<StreamStatusPill label="x" icon="power" />);
+    expect(html).toContain('lucide-power');
+    expect(html).not.toContain('animate-spin');
   });
 });

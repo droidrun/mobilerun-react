@@ -137,8 +137,12 @@ export function useDeviceStream({
   handleRef.current = deviceHandle;
   // Keyed like the fetch effect: a fresh handle per render keeps the same function.
   const resumeCallback = useCallback(async () => {
-    await handleRef.current?.resume?.();
-    refetch();
+    try {
+      await handleRef.current?.resume?.();
+    } finally {
+      // The write may have succeeded before a readiness wait rejected.
+      refetch();
+    }
   }, [source, targetId, refetch]);
   const resume = hasResume ? resumeCallback : undefined;
 
