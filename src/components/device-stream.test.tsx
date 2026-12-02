@@ -115,6 +115,14 @@ describe('navigation row and stopped device', () => {
     expect(html).not.toContain('Resume device');
   });
 
+  test('hideResumeButton keeps the pill and drops the Play button even with onResume', () => {
+    const html = renderToStaticMarkup(
+      <DeviceStream hasControl hideResumeButton deviceState="stopped" onResume={async () => {}} />,
+    );
+    expect(html).toContain('Device stopped');
+    expect(html).not.toContain('Resume device');
+  });
+
   test('another device state leaves the stream in place', () => {
     const html = renderToStaticMarkup(
       <DeviceStream hasControl streamUrl={url} deviceState="ready" tokenProvider={async () => 'k'} />,

@@ -131,10 +131,10 @@ Further keys: `back` (`Back`), `home` (`Home`), `recentApps` (`Recent apps`), `r
 `stopped` (`Device stopped`), `starting` (`Starting`).
 
 Navigation row: with a `streamUrl`, `DeviceStream` shows Back / Home / Recent apps under the video
-(`hideNavigation` removes it; disabled while not connected or `hasControl` is false). Stopped devices:
+(disabled while not connected or `hasControl` is false). Stopped devices:
 pass `deviceState={state}`; on `"stopped"` the stream is not opened and a Play button shows when
 `onResume` is set (`useDeviceStream({ device })` returns `resume`, SDK 6.2+). The pill reads
-"Starting" until `deviceState` changes; a rejection brings the button back.
+"Starting" until `deviceState` changes; a rejection brings the button back. Turn the built-in controls off with `hideNavigation` and `hideResumeButton` (Play button; the pill stays).
 
 `placeholderLabel` overrides `connecting` while waiting for a URL/connection; the reconnect label
 takes precedence after a drop. Use `className` on `DeviceStream` for host styling and a parent with

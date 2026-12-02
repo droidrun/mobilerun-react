@@ -42,6 +42,11 @@ export interface DeviceStreamProps {
    */
   onResume?: () => Promise<void>;
   /**
+   * Hide the Play button of a stopped device; the "Device stopped" pill stays. Use it when you
+   * resume devices elsewhere.
+   */
+  hideResumeButton?: boolean;
+  /**
    * Hide the built-in Back / Home / Recent apps row under the screen, for consumers that render
    * their own.
    */
@@ -105,6 +110,7 @@ export const DeviceStream = forwardRef<DeviceStreamHandle | RemoteControlHandle,
     deviceState,
     onResume,
     hideNavigation = false,
+    hideResumeButton = false,
     streamToken,
     tokenProvider,
     onError,
@@ -234,7 +240,7 @@ export const DeviceStream = forwardRef<DeviceStreamHandle | RemoteControlHandle,
   const navDisabled = !streamLive || !hasControl;
 
   const renderScreen = () => {
-    if (stopped) return <DeviceStopped labels={labels} onResume={onResume} />;
+    if (stopped) return <DeviceStopped labels={labels} onResume={hideResumeButton ? undefined : onResume} />;
     if (!streamUrl) {
       return (
         <>

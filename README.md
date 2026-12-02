@@ -139,13 +139,16 @@ the Retry button is showing. `labels` replaces every text the component renders.
 
 With a `streamUrl`, `DeviceStream` shows a dark Back / Home / Recent apps row inside the screen under
 the video; it sends `BACK`, `HOME` and `RECENT` to the device and is disabled while the stream is not
-connected or `hasControl` is false. Set `hideNavigation` if you render your own row.
+connected or `hasControl` is false.
 
 Pass the device's `state` as `deviceState`. While it is `stopped` the stream is not opened: the screen
 shows a "Device stopped" pill and, when you pass `onResume`, a round Play button. A click calls
 `onResume` and the pill reads "Starting" until `deviceState` changes; a rejected `onResume` brings the
 button back. `useDeviceStream({ device })` returns a `resume()` for it (SDK 6.2+; `undefined` on the
 `{ client, deviceId }` path).
+
+Turn the built-in controls off with `hideNavigation` (the row) and `hideResumeButton` (the Play button; the
+stopped pill stays).
 
 ```tsx
 const { streamUrl, state, resume, refetch } = useDeviceStream({ device });
