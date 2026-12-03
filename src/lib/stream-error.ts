@@ -89,7 +89,7 @@ export interface DeviceStreamLabels {
   resume?: string;
   /** Pill while the device is stopped. Default `Device stopped`. */
   stopped?: string;
-  /** Pill after the Play button was clicked, until the device state changes. Default `Starting`. */
+  /** Pill after the Play button was clicked, until `onResume` settles. Default `Starting`. */
   starting?: string;
 }
 
