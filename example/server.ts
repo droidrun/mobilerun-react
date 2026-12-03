@@ -14,6 +14,9 @@
 //   • Serves the example UI (Bun bundles index.html + main.tsx).
 //   • GET /api/v1/devices/:deviceId returns id/state/streamUrl only.
 //   • POST /api/v1/devices/:deviceId/stream-key mints one single-use stream token per attempt.
+//   • POST /api/v1/devices/:deviceId/resume wakes a stopped device, and GET
+//     /api/v1/devices/:deviceId/wait is the read-only readiness wait the SDK's Device.resume() follows
+//     it with (what <DeviceStream onResume={resume} /> calls).
 //   • Local use only: the server binds to 127.0.0.1 and its task routes and SSE
 //     route are unauthenticated by design. If you expose anything publicly (e.g. a
 //     tunnel for webhook testing), forward only /webhooks/mobilerun, never the
@@ -101,6 +104,39 @@ export function createExampleApp(sdk: MobilerunSDK | null) {
       return c.json({ key, keyId, expiresAt }, 201);
     } catch (err) {
       return upstreamFailure(c, 'stream_key_mint_failed', err, true);
+    }
+  });
+
+  app.post('/api/v1/devices/:deviceId/resume', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    const deviceId = c.req.param('deviceId');
+    if (!ID_PATTERN.test(deviceId)) return c.json({ error: 'invalid_id' }, 400);
+    if (!sdk) {
+      return c.json({ error: 'missing_api_key', detail: 'Set MOBILERUN_API_KEY to use SDK mode.' }, 500);
+    }
+    try {
+      await sdk.api.devices.resume(deviceId, { maxRetries: 0 });
+      return c.body(null, 204);
+    } catch (err) {
+      return upstreamFailure(c, 'device_resume_failed', err);
+    }
+  });
+
+  // Read-only: the readiness wait that Device.resume() performs after the resume request.
+  app.get('/api/v1/devices/:deviceId/wait', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    const deviceId = c.req.param('deviceId');
+    if (!ID_PATTERN.test(deviceId)) return c.json({ error: 'invalid_id' }, 400);
+    if (!sdk) {
+      return c.json({ error: 'missing_api_key', detail: 'Set MOBILERUN_API_KEY to use SDK mode.' }, 500);
+    }
+    // The upstream call blocks until the device is ready; Bun would close it after 10 s idle.
+    c.env?.timeout(c.req.raw, 0);
+    try {
+      const device = await sdk.api.devices.waitReady(deviceId, { maxRetries: 0 });
+      return c.json({ id: device.id ?? null, state: device.state ?? null, streamUrl: device.streamUrl ?? null });
+    } catch (err) {
+      return upstreamFailure(c, 'device_wait_failed', err);
     }
   });
 
@@ -231,6 +267,7 @@ if (import.meta.main) {
   const upstreamUrl = sdk?.api.baseURL ?? 'https://api.mobilerun.ai/v1';
   console.log(`  ▸ SDK helper    GET /api/v1/devices/:id      →  ${upstreamUrl}/devices/:id`);
   console.log('  ▸ stream token  POST /api/v1/devices/:id/stream-key');
+  console.log('  ▸ resume        POST /api/v1/devices/:id/resume  ·  GET /api/v1/devices/:id/wait');
   console.log(
     '  ▸ approvals     GET/POST /api/v1/tasks/:id…  ·  POST /webhooks/mobilerun  ·  GET /api/v1/events',
   );

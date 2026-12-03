@@ -127,6 +127,15 @@ While offline, automatic attempts pause; the Retry button can request a fresh at
 | `unavailable` | `device stream unavailable` |
 | `retry` | `Retry` |
 
+Further keys: `back` (`Back`), `home` (`Home`), `recentApps` (`Recent apps`), `resume` (`Resume device`),
+`stopped` (`Device stopped`), `starting` (`Starting`).
+
+Navigation row: with a `streamUrl`, `DeviceStream` shows Back / Home / Recent apps directly under the phone
+picture, as wide as the picture (disabled until connected, the control channel is open and `hasControl` is true). Stopped devices:
+pass `deviceState={state}`; on `"stopped"` the stream is not opened and a Play button shows when
+`onResume` is set (`useDeviceStream({ device })` returns `resume`, SDK 6.2+). The pill reads
+"Starting" until `onResume` settles; if `deviceState` is still `stopped`, the button comes back. Turn the built-in controls off with `hideNavigation` and `hideResumeButton` (Play button; the pill stays).
+
 `placeholderLabel` overrides `connecting` while waiting for a URL/connection; the reconnect label
 takes precedence after a drop. Use `className` on `DeviceStream` for host styling and a parent with
 explicit dimensions. Import `@mobilerun/react/styles.css` once.

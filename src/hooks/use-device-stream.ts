@@ -26,6 +26,8 @@ export interface SdkDeviceHandle {
   api?: unknown;
   /** Re-fetches the device and resolves with its current info. */
   refresh(): PromiseLike<SdkDevice>;
+  /** Resumes a stopped device (SDK 6.2+). Handles without it make the hook return no `resume`. */
+  resume?(options?: { waitReady?: boolean; readyTimeoutMs?: number }): PromiseLike<unknown>;
 }
 
 interface UseDeviceStreamBase {
@@ -76,6 +78,15 @@ export interface UseDeviceStreamResult {
    * `<DeviceStream onStreamHealed={refetch} />` so a reconnect pulls a fresh URL.
    */
   refetch: () => void;
+  /**
+   * Resumes the stopped device and re-fetches its state, resolving once the device is ready
+   * (`Device.resume`, SDK 6.2+) and that re-fetch has finished, whether it succeeded or failed.
+   * Pass it to `<DeviceStream onResume={resume} />` together with `deviceState={state}`. Rejects
+   * with the API's error, e.g. for a device that cannot be resumed, and when the device handle
+   * changed since this function was created. Undefined on the `{ client, deviceId }` path and for
+   * handles without `resume`.
+   */
+  resume?: () => Promise<void>;
 }
 
 /**
@@ -123,6 +134,58 @@ export function useDeviceStream({
   const [fetchEpoch, setFetchEpoch] = useState(0);
   const refetch = useCallback(() => setFetchEpoch((e) => e + 1), []);
 
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  // Every device fetch takes a number when it starts; an older result never replaces a newer one.
+  const lastStartedFetch = useRef(0);
+  const lastAppliedFetch = useRef(0);
+  const applyFetched = (fetchNumber: number, id: string, next: SdkDevice) => {
+    if (fetchNumber <= lastAppliedFetch.current) return;
+    lastAppliedFetch.current = fetchNumber;
+    setLoaded({ targetId: id, device: next });
+    setError(undefined);
+  };
+
+  const hasResume = !!deviceHandle?.resume;
+  const handleRef = useRef(deviceHandle);
+  handleRef.current = deviceHandle;
+  const stillCurrent = () => mounted.current && handleRef.current?.id === targetId;
+  // The fetch that confirms a resume. It settles when this fetch has, never because of another one.
+  const confirmResume = async (handle: SdkDeviceHandle) => {
+    if (!stillCurrent()) return;
+    const fetchNumber = ++lastStartedFetch.current;
+    try {
+      const next = await handle.refresh();
+      if (!stillCurrent()) return;
+      applyFetched(fetchNumber, handle.id, next);
+      // Nobody polls for a device that is still coming up: hand over to the fetch effect.
+      if (!next.streamUrl && pollIntervalMs > 0) refetch();
+    } catch (err) {
+      if (!stillCurrent()) return;
+      setError(err);
+      onErrorRef.current?.(err);
+    }
+  };
+  // Keyed like the fetch effect: a fresh handle per render keeps the same function.
+  const resumeCallback = useCallback(async () => {
+    const handle = handleRef.current;
+    // A kept callback must never wake the device the hook switched to.
+    const switched = handle?.id !== targetId;
+    if (!handle || switched) throw new Error('The device changed since this resume was created');
+    try {
+      await handle.resume?.();
+    } finally {
+      // The write may have succeeded before a readiness wait rejected.
+      await confirmResume(handle);
+    }
+  }, [source, targetId, pollIntervalMs, refetch]);
+  const resume = hasResume ? resumeCallback : undefined;
+
   useEffect(() => {
     if (!enabled || !targetId) {
       setIsLoading(false);
@@ -133,11 +196,11 @@ export function useDeviceStream({
     let pollTimer: ReturnType<typeof setTimeout> | undefined;
 
     const load = async () => {
+      const fetchNumber = ++lastStartedFetch.current;
       try {
         const next = await (deviceHandle ? deviceHandle.refresh() : client!.devices.retrieve(targetId!));
         if (cancelled) return;
-        setLoaded({ targetId, device: next });
-        setError(undefined);
+        applyFetched(fetchNumber, targetId, next);
         // Keep polling until the backend hands us a stream URL.
         if (!next.streamUrl && pollIntervalMs > 0) {
           pollTimer = setTimeout(load, pollIntervalMs);
@@ -173,5 +236,6 @@ export function useDeviceStream({
     isLoading,
     error,
     refetch,
+    resume,
   };
 }

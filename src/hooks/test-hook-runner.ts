@@ -17,6 +17,14 @@ const fixtureSource = `
     }];
   }
   export function useCallback(fn) { return fn; }
+  export function useMemo(fn, deps) {
+    const slot = slots[cursor++] ??= { set: false, deps: undefined, value: undefined };
+    const same = slot.set && deps && deps.length === slot.deps.length &&
+      deps.every((d, i) => Object.is(d, slot.deps[i]));
+    if (!same) Object.assign(slot, { set: true, deps, value: fn() });
+    return slot.value;
+  }
+  export function useImperativeHandle() {}
   export function jsx(type, props) { return { type, props }; }
   export const jsxDEV = jsx, jsxs = jsx;
   export const Fragment = Symbol.for('react.fragment');
@@ -48,7 +56,7 @@ export const tick = async () => { for (let i = 0; i < 8; i++) await Promise.reso
 
 const bundles = new Map<string, Promise<string>>();
 
-async function bundleHook(entry: string): Promise<string> {
+async function bundleHook(entry: string, stubs: Record<string, string>): Promise<string> {
   const bundle = await Bun.build({
     entrypoints: [entry],
     target: 'browser',
@@ -56,6 +64,14 @@ async function bundleHook(entry: string): Promise<string> {
     plugins: [{
       name: 'hook-runner',
       setup(build) {
+        for (const specifier of Object.keys(stubs)) {
+          const filter = new RegExp(`${specifier}$`);
+          build.onResolve({ filter }, () => ({ path: specifier, namespace: 'stub' }));
+        }
+        build.onLoad({ filter: /.*/, namespace: 'stub' }, args => ({
+          loader: 'js',
+          contents: stubs[args.path],
+        }));
         build.onResolve({ filter: /^react(?:\/jsx(?:-dev)?-runtime)?$/ }, () => ({ path: 'react', namespace: 'fixture' }));
         build.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({ loader: 'js', contents: fixtureSource }));
       },
@@ -65,16 +81,20 @@ async function bundleHook(entry: string): Promise<string> {
   return bundle.outputs[0].text();
 }
 
-/** Bundle once per entry, then isolate module state and effect controls per run. */
+/**
+ * Bundle once per entry, then isolate module state and effect controls per run. `stubs` replaces
+ * imports ending in a key with the given module source, e.g. a child component the test does not run.
+ */
 export async function runHook<T>(
   entry: string,
   globals: Record<string, unknown> = {},
-  { compareEffectDeps = true } = {},
+  { compareEffectDeps = true, stubs = {} as Record<string, string> } = {},
 ) {
-  let code = bundles.get(entry);
+  const bundleKey = entry + JSON.stringify(stubs);
+  let code = bundles.get(bundleKey);
   if (!code) {
-    code = bundleHook(entry);
-    bundles.set(entry, code);
+    code = bundleHook(entry, stubs);
+    bundles.set(bundleKey, code);
   }
   const pending: (() => void)[] = [];
   const module = { exports: {} as T };
