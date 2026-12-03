@@ -58,6 +58,17 @@ test('a rejected onResume brings the button back', async () => {
   expect(button(second)).toBeDefined();
 });
 
+test('an onResume that resolves while the device stays stopped brings the button back', async () => {
+  const { render, pill, button } = await view();
+  const first = render(async () => {});
+  (button(first)!.props.onClick as () => void)();
+  expect(pill(render(async () => {}))).toBe('Starting');
+  await tick();
+  const second = render(async () => {});
+  expect(pill(second)).toBe('Device stopped');
+  expect(button(second)).toBeDefined();
+});
+
 test('without onResume there is no button', async () => {
   const { render, button } = await view();
   expect(button(render())).toBeUndefined();

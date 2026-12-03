@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { expect, mock, test } from 'bun:test';
+import { deferred } from './webrtc-test-fixture';
 import { runHook, tick } from './test-hook-runner';
 import type { UseDeviceStreamOptions, UseDeviceStreamResult } from './use-device-stream';
 
@@ -159,10 +160,12 @@ test('resume calls the handle once, then refetches the device', async () => {
   const first = render({ device: { id: 'dev_1', refresh, resume }, pollIntervalMs: 0 });
   await tick();
   expect(refresh).toHaveBeenCalledTimes(1);
-  await first.resume!();
+  const resumed = first.resume!();
+  await tick();
   expect(resume).toHaveBeenCalledTimes(1);
   render({ device: { id: 'dev_1', refresh, resume }, pollIntervalMs: 0 });
   await tick();
+  await resumed;
   expect(refresh).toHaveBeenCalledTimes(2);
 });
 
@@ -178,11 +181,69 @@ test('a failed readiness wait after the write rejects resume and still refetches
   await tick();
   const options = { device: { id: 'dev_1', refresh, resume }, pollIntervalMs: 0 };
   expect(render(options).state).toBe('stopped');
-  await expect(first.resume!()).rejects.toThrow('ready timeout');
+  const outcome = first.resume!().then(() => 'resolved', (error: Error) => error.message);
+  await tick();
+  render(options);
+  await tick();
+  expect(await outcome).toBe('ready timeout');
+  expect(refresh).toHaveBeenCalledTimes(2);
+  expect(render(options).state).toBe('ready');
+});
+
+test('resume resolves only after the follow-up fetch finished', async () => {
+  const followUp = deferred<typeof info>();
+  const refresh = mock(async () => info).mockImplementationOnce(async () => info);
+  const { render } = await harness();
+  const options = { device: { id: 'dev_1', refresh, resume: async () => ({}) }, pollIntervalMs: 0 };
+  const first = render(options);
+  await tick();
+  refresh.mockImplementationOnce(() => followUp.promise);
+  let settled = false;
+  const resumed = first.resume!().then(() => { settled = true; });
+  await tick();
   render(options);
   await tick();
   expect(refresh).toHaveBeenCalledTimes(2);
-  expect(render(options).state).toBe('ready');
+  expect(settled).toBe(false);
+  followUp.resolve({ ...info, state: 'ready' });
+  await resumed;
+  expect(settled).toBe(true);
+});
+
+test('resume also resolves when the follow-up fetch fails', async () => {
+  const refresh = mock(async () => info);
+  const { render } = await harness();
+  const options = { device: { id: 'dev_1', refresh, resume: async () => ({}) }, pollIntervalMs: 0 };
+  const first = render(options);
+  await tick();
+  refresh.mockImplementationOnce(async () => { throw new Error('network down'); });
+  const resumed = first.resume!();
+  await tick();
+  render(options);
+  await tick();
+  expect(await resumed).toBeUndefined();
+  expect(refresh).toHaveBeenCalledTimes(2);
+});
+
+test('a resume kept from device A rejects after the hook switched to device B', async () => {
+  const refreshA = mock(async () => info);
+  const refreshB = mock(async () => info);
+  const resumeA = mock(async () => ({}));
+  const resumeB = mock(async () => ({}));
+  const { render } = await harness();
+  const first = render({ device: { id: 'dev_a', refresh: refreshA, resume: resumeA }, pollIntervalMs: 0 });
+  await tick();
+  render({ device: { id: 'dev_b', refresh: refreshB, resume: resumeB }, pollIntervalMs: 0 });
+  await tick();
+  const outcome = first.resume!().then(() => 'resolved', (error: Error) => error.message);
+  await tick();
+  expect(await Promise.race([outcome, tick().then(() => 'pending')])).toContain('device changed');
+  render({ device: { id: 'dev_b', refresh: refreshB, resume: resumeB }, pollIntervalMs: 0 });
+  await tick();
+  expect(resumeA).not.toHaveBeenCalled();
+  expect(resumeB).not.toHaveBeenCalled();
+  expect(refreshA).toHaveBeenCalledTimes(1);
+  expect(refreshB).toHaveBeenCalledTimes(1);
 });
 
 test('resume is undefined without a handle method and on the client path', async () => {

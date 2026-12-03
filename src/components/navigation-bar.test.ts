@@ -6,6 +6,11 @@ import { runHook } from '../hooks/test-hook-runner';
 
 type Node = { type: unknown; props: Record<string, unknown> };
 type Mod = { NavigationBar: (p: { onAction: (k: string) => void; disabled?: boolean }) => Node };
+const renderRoot = async () => {
+  const runner = await runHook<Mod>(import.meta.dir + '/navigation-bar.tsx');
+  runner.beginRender();
+  return runner.module.exports.NavigationBar({ onAction: () => {} });
+};
 
 function buttons(tree: unknown): Node[] {
   if (!tree || typeof tree !== 'object') return [];
@@ -37,4 +42,10 @@ test('disabled reaches every button', async () => {
 test('every nav button is type=button so a host form is not submitted', async () => {
   const { buttons: found } = await render();
   expect(found.map(b => b.props.type)).toEqual(['button', 'button', 'button']);
+});
+
+test('the row is 36px high and does not shrink, the height the phone box reserves', async () => {
+  const root = await renderRoot();
+  expect(root.props.style).toEqual({ height: 36 });
+  expect(String(root.props.className)).toContain('shrink-0');
 });

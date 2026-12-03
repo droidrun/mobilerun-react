@@ -28,6 +28,8 @@
 
 /* Scan the component source so only used utilities are emitted. */
 @source './components/**/*.{ts,tsx}';
+/* The DOM event name 'resize' in the components is not the `resize` utility. */
+@source not inline('resize');
 
 /* Map semantic color utilities (bg-background, text-muted-foreground, ...) onto
  * overridable CSS variables. `inline` keeps the var() reference.
@@ -97,6 +99,11 @@
   outline: none;
   pointer-events: none;
   cursor: none;
+}
+
+/* The streaming screen area is the size container the phone box (picture + nav row) is fitted to. */
+.mobilerun-device-stream-screen {
+  container-type: size;
 }
 
 /* DeviceStream wrapper: force the RemoteControl video to fill the container

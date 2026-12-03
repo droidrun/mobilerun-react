@@ -16,11 +16,14 @@ import { RemoteControl, type DeviceStreamHandle, type RemoteControlHandle } from
 import { PublishControls } from './publish-controls';
 import { INITIAL_PUBLISH_STATE, PublishError, publishCapabilitiesKey, type PublishKind, type DevicePublishCapabilities, type PublishState, type PublishErrorEvent } from '../lib/publish';
 import { DeviceStopped } from './device-stopped';
-import { NavigationBar } from './navigation-bar';
+import { NAV_BAR_HEIGHT_PX, NavigationBar } from './navigation-bar';
 import { StreamStatusPill } from './stream-status-pill';
 import { StreamUnavailable } from './stream-unavailable';
 import { useStaticTokenWarning } from '../hooks/use-static-token-warning';
 import { useStreamReconnect } from '../hooks/use-stream-reconnect';
+
+// Until the first frame tells the real size, assume a tall phone.
+const DEFAULT_VIDEO_RATIO = 9 / 20;
 
 export interface DeviceStreamProps {
   /** Device capability snapshot supplied by your backend; changed values renew the viewer connection. */
@@ -37,8 +40,8 @@ export interface DeviceStreamProps {
   deviceState?: string;
   /**
    * Called when the Play button of a stopped device is clicked, e.g. `resume` from
-   * `useDeviceStream`. The pill reads "Starting" until `deviceState` changes; a rejection brings
-   * the button back. Without it a stopped device shows no button.
+   * `useDeviceStream`. The pill reads "Starting" until the promise settles; if `deviceState` is
+   * still `stopped` then, the button comes back. Without it a stopped device shows no button.
    */
   onResume?: () => Promise<void>;
   /**
@@ -47,8 +50,8 @@ export interface DeviceStreamProps {
    */
   hideResumeButton?: boolean;
   /**
-   * Hide the built-in Back / Home / Recent apps row under the screen, for consumers that render
-   * their own.
+   * Hide the built-in Back / Home / Recent apps row under the phone picture, for consumers that
+   * render their own. The row is as wide as the picture and sits directly under it.
    */
   hideNavigation?: boolean;
   /**
@@ -129,6 +132,9 @@ export const DeviceStream = forwardRef<DeviceStreamHandle | RemoteControlHandle,
   const remoteRef = useRef<DeviceStreamHandle | null>(null);
   const [publishState, setPublishState] = useState<PublishState>(INITIAL_PUBLISH_STATE);
   const [connected, setConnected] = useState(false);
+  const [controlOpen, setControlOpen] = useState(false);
+  const [videoRatio, setVideoRatio] = useState(DEFAULT_VIDEO_RATIO);
+  const videoAreaRef = useRef<HTMLDivElement>(null);
   const [offeredKinds, setOfferedKinds] = useState<PublishKind[]>([]);
   const observers = useRef({ onError, onPublishStateChange });
   observers.current = { onError, onPublishStateChange };
@@ -206,12 +212,35 @@ export const DeviceStream = forwardRef<DeviceStreamHandle | RemoteControlHandle,
     publishStateRef.current = state;
     setPublishState(state);
     setConnected(false);
+    setControlOpen(false);
+    setVideoRatio(DEFAULT_VIDEO_RATIO);
   }, [streamKey, streamUrl, capabilitiesKey]);
 
-  // The stream is unmounted while stopped; do not keep reporting the old connection.
+  // The stream is unmounted while stopped; report the lost connection and do not keep the old one.
   useEffect(() => {
-    if (stopped) setConnected(false);
+    if (!stopped) return;
+    if (connected) onConnectionStateChange?.(false);
+    setConnected(false);
+    setControlOpen(false);
   }, [stopped]);
+
+  // Video events do not bubble, so listen in the capture phase on the box around the video.
+  const streaming = !stopped && !!streamUrl && status !== 'unavailable';
+  useEffect(() => {
+    const area = videoAreaRef.current;
+    if (!area) return;
+    const readRatio = (event: Event) => {
+      const { videoWidth, videoHeight } = event.target as HTMLVideoElement;
+      const hasSize = videoWidth > 0 && videoHeight > 0;
+      if (hasSize) setVideoRatio(videoWidth / videoHeight);
+    };
+    area.addEventListener('loadedmetadata', readRatio, true);
+    area.addEventListener('resize', readRatio, true);
+    return () => {
+      area.removeEventListener('loadedmetadata', readRatio, true);
+      area.removeEventListener('resize', readRatio, true);
+    };
+  }, [streaming]);
 
   const handleConnectionStateChange = useCallback(
     (connected: boolean) => {
@@ -235,9 +264,11 @@ export const DeviceStream = forwardRef<DeviceStreamHandle | RemoteControlHandle,
 
   const reconnectLabel = reconnectPillLabel(labels.disconnected, attempt, STREAM_RECONNECT_MAX_ATTEMPTS);
 
-  const streaming = !stopped && !!streamUrl && status !== 'unavailable';
   const streamLive = connected && status === 'connected';
-  const navDisabled = !streamLive || !hasControl;
+  const navReady = streamLive && hasControl && controlOpen;
+  const navHeight = hideNavigation ? 0 : NAV_BAR_HEIGHT_PX;
+  // The widest box that fits the screen area with the row reserved under a picture of this ratio.
+  const phoneBoxStyle = { width: `min(100cqw, calc((100cqh - ${navHeight}px) * ${videoRatio}))` };
 
   const renderScreen = () => {
     if (stopped) return <DeviceStopped labels={labels} onResume={hideResumeButton ? undefined : onResume} />;
@@ -250,9 +281,9 @@ export const DeviceStream = forwardRef<DeviceStreamHandle | RemoteControlHandle,
       );
     }
     if (status === 'unavailable') return <StreamUnavailable labels={labels} onRetry={retry} />;
-    return (
+    const video = (
       <>
-        <div className="device-stream-wrapper w-full h-full flex items-center justify-center relative">
+        <div className="device-stream-wrapper flex items-center justify-center absolute inset-0">
           <RemoteControl
             ref={remoteRef}
             publishCapabilities={publishCapabilities}
@@ -260,6 +291,7 @@ export const DeviceStream = forwardRef<DeviceStreamHandle | RemoteControlHandle,
             onPublishError={onPublishError}
             onPublishKindsChange={setOfferedKinds}
             key={streamKey}
+            onControlChannelChange={setControlOpen}
             url={activeTarget.url ?? streamUrl}
             token={activeTarget.token}
             tokenProvider={tokenProvider}
@@ -290,6 +322,20 @@ export const DeviceStream = forwardRef<DeviceStreamHandle | RemoteControlHandle,
         )}
       </>
     );
+    return (
+      <div className="mobilerun-phone-box flex shrink-0 flex-col" style={phoneBoxStyle}>
+        <div ref={videoAreaRef} className="relative w-full" style={{ aspectRatio: videoRatio }}>
+          {video}
+        </div>
+        {!hideNavigation && (
+          <NavigationBar
+            labels={labels}
+            disabled={!navReady}
+            onAction={keycode => remoteRef.current?.sendSystemKey(keycode)}
+          />
+        )}
+      </div>
+    );
   };
 
   return (
@@ -299,14 +345,14 @@ export const DeviceStream = forwardRef<DeviceStreamHandle | RemoteControlHandle,
         className,
       )}
     >
-      <div className="relative flex min-h-0 w-full flex-1 items-center justify-center">{renderScreen()}</div>
-      {streaming && !hideNavigation && (
-        <NavigationBar
-          labels={labels}
-          disabled={navDisabled}
-          onAction={keycode => remoteRef.current?.sendSystemKey(keycode)}
-        />
-      )}
+      <div
+        className={cn(
+          'relative flex min-h-0 w-full flex-1 items-center justify-center',
+          streaming && 'mobilerun-device-stream-screen',
+        )}
+      >
+        {renderScreen()}
+      </div>
     </div>
   );
 });

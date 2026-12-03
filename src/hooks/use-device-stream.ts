@@ -80,9 +80,11 @@ export interface UseDeviceStreamResult {
   refetch: () => void;
   /**
    * Resumes the stopped device and re-fetches its state, resolving once the device is ready
-   * (`Device.resume`, SDK 6.2+). Pass it to `<DeviceStream onResume={resume} />` together with
-   * `deviceState={state}`. Rejects with the API's error, e.g. for a device that cannot be resumed.
-   * Undefined on the `{ client, deviceId }` path and for handles without `resume`.
+   * (`Device.resume`, SDK 6.2+) and that re-fetch has finished, whether it succeeded or failed.
+   * Pass it to `<DeviceStream onResume={resume} />` together with `deviceState={state}`. Rejects
+   * with the API's error, e.g. for a device that cannot be resumed, and when the device handle
+   * changed since this function was created. Undefined on the `{ client, deviceId }` path and for
+   * handles without `resume`.
    */
   resume?: () => Promise<void>;
 }
@@ -132,16 +134,30 @@ export function useDeviceStream({
   const [fetchEpoch, setFetchEpoch] = useState(0);
   const refetch = useCallback(() => setFetchEpoch((e) => e + 1), []);
 
+  // Resolvers of resume calls waiting for the next device fetch to finish.
+  const fetchWaiters = useRef<(() => void)[]>([]);
+  const settleFetchWaiters = () => {
+    for (const settle of fetchWaiters.current.splice(0)) settle();
+  };
+  const refetchAndWait = () => new Promise<void>((settle) => {
+    fetchWaiters.current.push(settle);
+    refetch();
+  });
+  useEffect(() => settleFetchWaiters, []);
+
   const hasResume = !!deviceHandle?.resume;
   const handleRef = useRef(deviceHandle);
   handleRef.current = deviceHandle;
   // Keyed like the fetch effect: a fresh handle per render keeps the same function.
   const resumeCallback = useCallback(async () => {
+    // A kept callback must never wake the device the hook switched to.
+    const switched = handleRef.current?.id !== targetId;
+    if (switched) throw new Error('The device changed since this resume was created');
     try {
       await handleRef.current?.resume?.();
     } finally {
       // The write may have succeeded before a readiness wait rejected.
-      refetch();
+      await refetchAndWait();
     }
   }, [source, targetId, refetch]);
   const resume = hasResume ? resumeCallback : undefined;
@@ -149,6 +165,7 @@ export function useDeviceStream({
   useEffect(() => {
     if (!enabled || !targetId) {
       setIsLoading(false);
+      settleFetchWaiters();
       return;
     }
 
@@ -176,6 +193,7 @@ export function useDeviceStream({
         }
       } finally {
         if (!cancelled) setIsLoading(false);
+        settleFetchWaiters();
       }
     };
 

@@ -6,11 +6,13 @@ import { Button } from './ui/button';
 import { ChevronLeft, Circle, Square } from 'lucide-react';
 import { cn } from '../lib/cn';
 import { resolveDeviceStreamLabels, type DeviceStreamLabels } from '../lib/stream-error';
+import type { SystemButton } from './remote-control';
 
-type NavKeycode = 'BACK' | 'HOME' | 'RECENT';
+/** Height of the row; the phone box in `DeviceStream` reserves exactly this much under the video. */
+export const NAV_BAR_HEIGHT_PX = 36;
 
 interface NavigationBarProps {
-  onAction: (keycode: NavKeycode) => void;
+  onAction: (keycode: SystemButton) => void;
   /** Extra classes for the bar container. */
   className?: string;
   /** Greys the buttons out, e.g. while the stream is not connected. */
@@ -29,7 +31,10 @@ export function NavigationBar({ onAction, className, disabled, labels }: Navigat
     { keycode: 'RECENT', Icon: Square, label: text.recentApps },
   ] as const;
   return (
-    <div className={cn('mobilerun-navigation-bar flex shrink-0 items-center gap-1 bg-black/95 px-3 py-1', className)}>
+    <div
+      className={cn('mobilerun-navigation-bar flex shrink-0 items-center gap-1 bg-black/95 px-3', className)}
+      style={{ height: NAV_BAR_HEIGHT_PX }}
+    >
       <div className="flex flex-1 items-center justify-around gap-1">
         {keys.map(({ keycode, Icon, label }) => (
           <Button

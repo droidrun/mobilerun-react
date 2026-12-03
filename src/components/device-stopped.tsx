@@ -25,8 +25,8 @@ const REVEAL_CLASS =
 
 /**
  * The screen of a stopped device: status pill and a round Play button. After a click the pill
- * reads "Starting" until the caller reports another device state (this view then unmounts)
- * or `onResume` rejects.
+ * reads "Starting" until `onResume` settles. If the caller still reports `stopped` by then, the
+ * button comes back; otherwise this view unmounts.
  */
 export function DeviceStopped({ labels, onResume }: DeviceStoppedProps) {
   const [resuming, setResuming] = useState(false);
@@ -36,6 +36,8 @@ export function DeviceStopped({ labels, onResume }: DeviceStoppedProps) {
     try {
       await onResume?.();
     } catch {
+      // The caller reports the failure; the button comes back below.
+    } finally {
       setResuming(false);
     }
   };

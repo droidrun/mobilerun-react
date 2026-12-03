@@ -56,6 +56,11 @@ interface RemoteControlProps {
   // NOT by intentional teardown (stop/unmount), so it is safe
   // to use for disconnect detection without false positives.
   onConnectionStateChange?: (connected: boolean) => void;
+  /**
+   * Fired with true once the control data channel is open and with false when it closes, errors
+   * or the connection is torn down. Taps and keys are dropped while it is false.
+   */
+  onControlChannelChange?: (open: boolean) => void;
 
   // Fired on terminal connection failures (signaling WebSocket died,
   // negotiation threw, peer connection 'failed'/'closed') — never on
@@ -151,6 +156,7 @@ export const RemoteControl = forwardRef<DeviceStreamHandle | RemoteControlHandle
       sessionId: propSessionId,
       openUrl,
       onConnectionStateChange,
+      onControlChannelChange,
       onConnectionFailed,
       onConnectionAttemptStarted,
       placeholderLabel,
@@ -195,6 +201,26 @@ export const RemoteControl = forwardRef<DeviceStreamHandle | RemoteControlHandle
       onConnectionAttemptStarted,
       onPeerConnectionChange,
     });
+
+    const controlChannelCallback = useRef(onControlChannelChange);
+    controlChannelCallback.current = onControlChannelChange;
+    useEffect(() => {
+      const channel = dataChannelRef.current;
+      if (!isConnected || !channel) return;
+      const report = (open: boolean) => controlChannelCallback.current?.(open);
+      const reportOpen = () => report(true);
+      const reportClosed = () => report(false);
+      channel.addEventListener('open', reportOpen);
+      channel.addEventListener('close', reportClosed);
+      channel.addEventListener('error', reportClosed);
+      report(channel.readyState === 'open');
+      return () => {
+        channel.removeEventListener('open', reportOpen);
+        channel.removeEventListener('close', reportClosed);
+        channel.removeEventListener('error', reportClosed);
+        report(false);
+      };
+    }, [isConnected, dataChannelRef]);
 
     const { handleInteraction, handleKeyboard } = useScrcpyInput({
       containerRef,
