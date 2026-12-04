@@ -28,7 +28,7 @@ interface RemoteControlProps {
   // url is the URL of the instance to connect to.
   url: string;
 
-  /** @deprecated Device token (legacy). Use tokenProvider to acquire a fresh stream token for each connection attempt. */
+  /** @deprecated Static stream key, used for one connection attempt only. Use tokenProvider to acquire a fresh stream key for each connection. */
   token?: string;
   /** Resolves a fresh stream token before each WebSocket attempt. Overrides token. */
   tokenProvider?: () => Promise<string>;

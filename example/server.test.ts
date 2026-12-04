@@ -28,7 +28,8 @@ test('stream key helper GET returns URL and state without old credentials', asyn
     id: deviceId,
     state: 'ready',
     streamUrl: 'wss://stream.example.invalid/device',
-    streamToken: 'legacy-static',
+    // Old upstream payload shape: the projection must drop the extra field.
+    streamToken: 'old-payload-field',
   });
   const response = await f.app.request(`/api/v1/devices/${deviceId}`, {
     headers: { Host: 'localhost:3000' },
@@ -230,7 +231,7 @@ test('resume helper without an SDK answers like the other routes', async () => {
 
 test('wait helper GET returns the flat device DTO from the upstream readiness wait', async () => {
   const f = upstream({
-    id: deviceId, state: 'ready', streamUrl: 'wss://stream.example.invalid/device', streamToken: 'legacy',
+    id: deviceId, state: 'ready', streamUrl: 'wss://stream.example.invalid/device',
   });
   const response = await f.app.request(`/api/v1/devices/${deviceId}/wait`, {
     headers: { Host: 'localhost:3000' },
