@@ -125,19 +125,18 @@ bounded reconnect policy. Other signaling closes keep a connected media path run
 mints a fresh stream token for each new socket. `onStreamHealed` can refresh URL/state; it is not per retry
 and must not be used to cache a stream token.
 
-## Device token (legacy)
+## Static token
 
-Static `DeviceStream.streamToken`, `RemoteControl.token`, and the hook's returned `streamToken` are
-**deprecated**, retained for existing consumers. `DeviceStream` logs one console warning per mount
-when it runs on a static token; `tokenProvider` wins when both are given.
+Static `DeviceStream.streamToken` and `RemoteControl.token` are **deprecated**. `DeviceStream` logs one
+console warning per mount when it runs on a static token; `tokenProvider` wins when both are given.
+`useDeviceStream` returns only `streamUrl` and state; it never returns a token.
 
-**Exception to the no-reuse rule:** with a static token the SDK does not fetch anything new; it sends
-the same value on the first connect and on every reconnect, until the device token (legacy) is removed. Stream
-tokens are single-use, so a stream token passed statically that was already admitted or rejected fails the retry attempts
-(`connection_refused`) and ends in the Retry state. A long-lived device token (legacy) keeps reconnecting.
-`tokenProvider` is the recommended path and the only one that works with single-use stream tokens. Manual
-URL/token mode is a device token (legacy) diagnostic path; a pasted single-use stream token cannot reconnect after admission. `useDeviceStream` also still accepts
-`{ client, deviceId }` with a plain `Mobilerun` client.
+A static token is a generic credential for one connection attempt: the SDK does not fetch anything new, so
+a stream token passed statically that was already admitted or rejected fails the retry attempts
+(`connection_refused`) and ends in the Retry state. `tokenProvider` is the recommended path and the only
+one that reconnects: your backend mints a fresh stream token for every connection. Manual URL/token mode is
+a diagnostic path for the same reason. `useDeviceStream` also accepts `{ client, deviceId }` with a plain
+`Mobilerun` client.
 
 ## Network recovery
 

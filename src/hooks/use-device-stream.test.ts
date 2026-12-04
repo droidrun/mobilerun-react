@@ -39,8 +39,21 @@ async function harness() {
   };
 }
 
-const info = { streamUrl: 'wss://stream.example/ws', streamToken: 'tok', state: 'ready' };
+const info = { streamUrl: 'wss://stream.example/ws', state: 'ready' };
 const noStream = { state: 'booting' };
+
+test('an old payload with a device token still resolves url and state but returns no token', async () => {
+  const oldPayload = { streamUrl: 'wss://stream.example/ws', streamToken: 'legacy-literal', state: 'ready' };
+  const refresh = mock(async () => oldPayload);
+  const { render } = await harness();
+  const options = { device: { id: 'dev_1', refresh }, pollIntervalMs: 0 };
+  render(options);
+  await tick();
+  const result = render(options);
+  expect(result.streamUrl).toBe('wss://stream.example/ws');
+  expect(result.state).toBe('ready');
+  expect('streamToken' in result).toBe(false);
+});
 
 test('a fresh device handle with the same id does not refetch on rerender', async () => {
   const refresh = mock(async () => info);
