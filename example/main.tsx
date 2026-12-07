@@ -446,7 +446,7 @@ function App() {
   const [status, setStatus] = useState<Status>({ isLoading: false, connected: false });
   const onStatus = useCallback((p: Partial<Status>) => setStatus((s) => ({ ...s, ...p })), []);
 
-  // Device token (legacy) diagnostic mode: pasted tokens cannot renew single-use stream tokens on retries.
+  // Manual diagnostic mode: a pasted stream key is single-use and cannot renew on retries.
   const [streamUrl, setStreamUrl] = useState('');
   const [streamToken, setStreamToken] = useState('');
   const [applied, setApplied] = useState<{ url?: string; token?: string }>({});
@@ -507,7 +507,7 @@ function App() {
                 SDK
               </button>
               <button data-on={mode === 'manual'} onClick={() => setMode('manual')}>
-                Manual URL (legacy)
+                Manual URL
               </button>
             </div>
 
@@ -554,7 +554,7 @@ function App() {
                   <input value={streamUrl} onChange={(e) => setStreamUrl(e.target.value)} placeholder="wss://…" />
                 </div>
                 <div className="field">
-                  <label>Device token (legacy)</label>
+                  <label>Stream key (one attempt)</label>
                   <input value={streamToken} onChange={(e) => setStreamToken(e.target.value)} placeholder="token…" />
                 </div>
                 <div className="row">

@@ -55,8 +55,8 @@ export interface DeviceStreamProps {
    */
   hideNavigation?: boolean;
   /**
-   * @deprecated Device token (legacy). Use `tokenProvider` for a fresh stream token
-   * on every connection attempt. Logs one console warning per mount.
+   * @deprecated Static stream key, used for one connection attempt only. Use `tokenProvider`
+   * for a fresh stream key on every connection. Logs one console warning per mount.
    */
   streamToken?: string;
   /**

@@ -199,9 +199,8 @@ See [Publishing inputs](../../docs/publish.md) for the full API and failure deta
   `hasControl={false}` is only a UI input overlay, not a server-enforced view-only permission.
 - Never log tokens, store them in local storage, cache mint responses or expose `?token=` URLs in logs.
   `expiresAt` is metadata, not a client-side authorization check.
-- Static `streamToken` is deprecated, only for existing integrations until retired. It warns once
-  per mount and reuses the same value on reconnect. A single-use token passed statically fails on
-  reuse; migrate to `tokenProvider`.
+- Static `streamToken` is deprecated and is a credential for one connection attempt. It warns once
+  per mount and cannot reconnect; `useDeviceStream` never returns a token. Use `tokenProvider`.
 
 ## Troubleshooting
 

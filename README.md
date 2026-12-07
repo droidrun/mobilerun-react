@@ -107,14 +107,13 @@ export function DevicePanel({ deviceId, streamUrl }: { deviceId: string; streamU
 ```
 
 Never log or cache stream tokens. Your backend must authenticate callers and authorize the device.
-The [full example](https://github.com/droidrun/mobilerun-react/blob/main/docs/stream-tokens.md) also shows `useDeviceStream` and device token (legacy) compatibility.
+The [full example](https://github.com/droidrun/mobilerun-react/blob/main/docs/stream-tokens.md) also shows `useDeviceStream` and the static token fallback.
 
 `tokenProvider` runs before every connection attempt, the first one and each reconnect, and the SDK
 never reuses a token it returns. **Use it: stream tokens are single-use, so only a provider can reconnect.**
 
-The legacy `streamToken` prop (device token) is **deprecated** and an explicit exception to that rule: it is kept until the
-device token (legacy) is removed, and the SDK passes the same value again on every reconnect. A single-use stream token
-given this way is rejected on the second attempt, so the stream ends in the Retry state
+The static `streamToken` prop is **deprecated**. It is a generic credential for one connection attempt: a
+stream token given this way is rejected on the second attempt, so the stream ends in the Retry state
 (`connection_refused`). The component logs one console warning per mount.
 
 React to failures and white-label the texts:
@@ -203,7 +202,7 @@ Coding agents: [Mobilerun device stream skill](https://github.com/droidrun/mobil
 
 | Guide | Covers |
 | --- | --- |
-| [Stream tokens](https://github.com/droidrun/mobilerun-react/blob/main/docs/stream-tokens.md) | Server routes, device metadata, `tokenProvider`, retries and device tokens (legacy). |
+| [Stream tokens](https://github.com/droidrun/mobilerun-react/blob/main/docs/stream-tokens.md) | Server routes, device metadata, `tokenProvider`, retries and the static token fallback. |
 | [Components and styling](https://github.com/droidrun/mobilerun-react/blob/main/docs/default-ui.md) | Components, prebuilt CSS, theme variables and dark mode. |
 | [Task approvals](https://github.com/droidrun/mobilerun-react/blob/main/docs/task-approvals.md) | Webhooks, backend decisions, cards, bottom sheets and labels. |
 
