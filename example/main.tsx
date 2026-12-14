@@ -427,7 +427,7 @@ function ApprovalSection() {
 }
 
 function App() {
-  // SDK mode retrieves URL/state and mints per connection through the local server.
+  // The SDK retrieves URL/state and mints per connection through the local server.
   // The parent API key stays server-side; stream WebSockets connect directly.
   const apiKey = '';
   const baseURL = typeof window === 'undefined' ? '/api/v1' : `${window.location.origin}/api/v1`;
@@ -442,19 +442,19 @@ function App() {
   const [dark, setDark] = useState(false);
 
   const device = active ? (
-        <SdkStream
-          apiKey={apiKey}
-          baseURL={baseURL || undefined}
-          deviceId={deviceId}
-          hasControl={hasControl}
-          muted={muted}
-          onStatus={onStatus}
-        />
-      ) : (
-        <DeviceChrome>
-          <DeviceStream hasControl={hasControl} placeholderLabel="enter device id" />
-        </DeviceChrome>
-    );
+    <SdkStream
+      apiKey={apiKey}
+      baseURL={baseURL || undefined}
+      deviceId={deviceId}
+      hasControl={hasControl}
+      muted={muted}
+      onStatus={onStatus}
+    />
+  ) : (
+    <DeviceChrome>
+      <DeviceStream hasControl={hasControl} placeholderLabel="enter device id" />
+    </DeviceChrome>
+  );
 
   return (
     <div className={dark ? 'app dark' : 'app'}>
@@ -473,41 +473,39 @@ function App() {
 
         <div className="layout">
           <div className="card">
-              <>
-                <div className="field">
-                  <label>device id</label>
-                  <input value={deviceId} onChange={(e) => setDeviceId(e.target.value)} placeholder="device_…" />
-                </div>
-                <p className="hint">
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <circle cx="7.5" cy="15.5" r="5.5" />
-                    <path d="m21 2-9.6 9.6" />
-                    <path d="m15.5 7.5 3 3L22 7l-3-3" />
-                  </svg>
-                  <span>
-                    The SDK helper keeps <code>MOBILERUN_API_KEY</code> server-side. The stream WebSocket connects
-                    directly with <code>?token=</code>.
-                  </span>
-                </p>
-                <div className="row">
-                  <button className="btn btn-primary" disabled={!deviceId} onClick={() => setActive(true)}>
-                    Connect
-                  </button>
-                  <button className="btn" onClick={() => setActive(false)}>
-                    Disconnect
-                  </button>
-                </div>
-              </>
+            <div className="field">
+              <label>device id</label>
+              <input value={deviceId} onChange={(e) => setDeviceId(e.target.value)} placeholder="device_…" />
+            </div>
+            <p className="hint">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="7.5" cy="15.5" r="5.5" />
+                <path d="m21 2-9.6 9.6" />
+                <path d="m15.5 7.5 3 3L22 7l-3-3" />
+              </svg>
+              <span>
+                The SDK helper keeps <code>MOBILERUN_API_KEY</code> server-side. The stream WebSocket connects
+                directly with <code>?token=</code>.
+              </span>
+            </p>
+            <div className="row">
+              <button className="btn btn-primary" disabled={!deviceId} onClick={() => setActive(true)}>
+                Connect
+              </button>
+              <button className="btn" onClick={() => setActive(false)}>
+                Disconnect
+              </button>
+            </div>
 
             <div className="divider" />
             <div className="toggles">

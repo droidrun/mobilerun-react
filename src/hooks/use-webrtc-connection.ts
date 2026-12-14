@@ -272,30 +272,28 @@ export function useWebRtcConnection({
     // Set while a startup step runs so the catch below can name the failing step.
     let phase: ConnectionErrorReason = 'unknown';
     try {
-      let streamToken: string;
-      phase = 'credentials_unavailable';
-      if (!provider) throw new Error('Stream token provider is required');
-      phase = 'unknown';
+      if (!provider) {
+        phase = 'credentials_unavailable';
+        throw new Error('Stream token provider is required');
+      }
       if (!isSecureStreamUrl(url)) throw new Error('Stream token requires a secure WebSocket URL');
       let providerTimer: ReturnType<typeof setTimeout> | undefined;
       phase = 'credentials_unavailable';
-      try {
-        streamToken = await new Promise<string>((resolve, reject) => {
-          providerTimer = setTimeout(
-            () => reject(new Error('Stream token provider timeout')),
-            STREAM_TOKEN_PROVIDER_TIMEOUT_MS,
-          );
-          cancelStartup = () => {
-            clearTimeout(providerTimer);
-            reject(new Error('Stream token request cancelled'));
-          };
-          cancelStartupRef.current = cancelStartup;
-          Promise.resolve(provider()).then(resolve, reject);
-        });
-      } finally {
+      const streamToken = await new Promise<string>((resolve, reject) => {
+        providerTimer = setTimeout(
+          () => reject(new Error('Stream token provider timeout')),
+          STREAM_TOKEN_PROVIDER_TIMEOUT_MS,
+        );
+        cancelStartup = () => {
+          clearTimeout(providerTimer);
+          reject(new Error('Stream token request cancelled'));
+        };
+        cancelStartupRef.current = cancelStartup;
+        Promise.resolve(provider()).then(resolve, reject);
+      }).finally(() => {
         clearTimeout(providerTimer);
         if (cancelStartupRef.current === cancelStartup) cancelStartupRef.current = null;
-      }
+      });
       if (!isActive()) return;
       if (!streamToken?.trim()) throw new Error('Stream token provider returned an empty stream token');
       phase = 'unknown';

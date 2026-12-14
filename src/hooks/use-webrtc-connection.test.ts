@@ -542,6 +542,7 @@ test('provider startup keeps visibility and keepalive bound to the eventual sock
 test.each([
   ['new', {}],
   ['old', { token: 'legacy-static' }],
+  ['insecure', { url: 'ws://stream.example.invalid/a' }],
 ] as const)('%s active stream without a provider fails before dialing', async (_shape, historical) => {
   const f = await fixture();
   await f.mount('a', undefined, { ...historical, tokenProvider: undefined });
@@ -549,16 +550,6 @@ test.each([
   await tick();
   expect(f.sockets).toEqual([]);
   expect(f.failureInfos).toEqual([{ reason: 'credentials_unavailable', message: 'Stream token provider failed' }]);
-  f.unmount();
-});
-
-test('missing provider on an insecure active stream reports credentials_unavailable', async () => {
-  const f = await fixture();
-  await f.mount('a', undefined, { url: 'ws://stream.example.invalid/a', tokenProvider: undefined });
-  f.fireTimers();
-  await tick();
-  expect(f.failureInfos).toEqual([{ reason: 'credentials_unavailable', message: 'Stream token provider failed' }]);
-  expect(f.sockets).toEqual([]);
   f.unmount();
 });
 
@@ -588,16 +579,13 @@ test('provider timeout reports credentials_unavailable', async () => {
 });
 
 test('a socket that closes before open reports connection_refused', async () => {
-  const credentials = { tokenProvider: async () => 'key' };
-  {
-    const f = await fixture();
-    await f.mount('a', undefined, credentials);
-    await tick();
-    f.sockets[0].close(1006);
-    await tick();
-    expect(reasons(f)).toEqual(['connection_refused']);
-    f.unmount();
-  }
+  const f = await fixture();
+  await f.mount('a', undefined, { tokenProvider: async () => 'key' });
+  await tick();
+  f.sockets[0].close(1006);
+  await tick();
+  expect(reasons(f)).toEqual(['connection_refused']);
+  f.unmount();
 });
 
 test('a socket that never opens is unknown, not a refusal', async () => {
@@ -706,10 +694,9 @@ test.each([
 });
 
 test('a socket constructor error carrying the token URL never leaks it', async () => {
-  const credentials = { tokenProvider: async () => MARKER };
   const f = await fixture();
   f.hooks.onConstruct = (url) => { throw new Error('cannot open ' + url); };
-  await f.mount('a', undefined, credentials);
+  await f.mount('a', undefined, { tokenProvider: async () => MARKER });
   await tick();
   expect(reasons(f)).toEqual(['unknown']);
   expect(f.failureInfos[0].message).toBe('Stream connection attempt failed');
