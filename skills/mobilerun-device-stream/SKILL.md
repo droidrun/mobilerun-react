@@ -14,13 +14,13 @@ Use a browser with WebRTC. Keep device authorization and token minting on your b
 ## Backend: mint one token per connect
 
 On your Node backend, use `client.streamTokens.create({ deviceId, ttlSeconds, allowedOrigins })`
-from `@mobilerun/sdk` 6.3.0 or later. The client reads the server's `MOBILERUN_API_KEY`; the method
+from `@mobilerun/sdk` 6.3.1 or later. The client reads the server's `MOBILERUN_API_KEY`; the method
 returns `{ key, keyId, expiresAt }`. `ttlSeconds` defaults to 120 seconds (range 60–300).
 Tokens start with `dr_st_`; `dr_sk_` can appear during the prefix transition. Treat both as opaque.
 Each token is single-use. `allowedOrigins` binds browser use to the listed sites, for example
 `['https://partner.example']`; configure the list on the server.
 
-The following server-only helper uses `MobilerunSDK` from `@mobilerun/sdk` 6.3.0+.
+The following server-only helper uses `MobilerunSDK` from `@mobilerun/sdk` 6.3.1+.
 Register it behind your application's authenticated
 `POST /api/v1/devices/:id/stream-key` route. **Before calling it, authorize the caller for that
 device.** This helper is not an authentication implementation.
@@ -98,7 +98,8 @@ export function DevicePanel({ deviceId, streamUrl }: {
 `tokenProvider: () => Promise<string>` runs before every WebSocket connect attempt, including
 reconnects. Never cache, memoize the returned token, or reuse it; memoizing the callback is fine.
 A throw, rejection, empty result or 10-second timeout fails the attempt and uses normal backoff.
-If both credentials are supplied, `tokenProvider` wins without falling back to `streamToken`.
+A provider is required for an active stream. Missing providers fail with `credentials_unavailable`;
+URL-less placeholders still work.
 The component handles bounded retries; do not mint through `onStreamHealed`, which is not per attempt.
 While offline, automatic attempts pause; the Retry button can request a fresh attempt.
 
@@ -199,9 +200,9 @@ See [Publishing inputs](../../docs/publish.md) for the full API and failure deta
   `hasControl={false}` is only a UI input overlay, not a server-enforced view-only permission.
 - Never log tokens, store them in local storage, cache mint responses or expose `?token=` URLs in logs.
   `expiresAt` is metadata, not a client-side authorization check.
-- Static `streamToken` is deprecated, only for existing integrations until retired. It warns once
-  per mount and reuses the same value on reconnect. A single-use token passed statically fails on
-  reuse; migrate to `tokenProvider`.
+- In 1.0.0, static `DeviceStream.streamToken`, `RemoteControl.token` and the hook credential field
+  are removed. Migrate to `tokenProvider` before the API removes device tokens on 2027-01-31.
+  The server API key and creator role need `stream_key.create`, `device.stream` and `device.control`.
 
 ## Troubleshooting
 

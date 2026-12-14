@@ -242,8 +242,6 @@ function SdkStream({
   );
 }
 
-type Mode = 'sdk' | 'manual';
-
 function StatusLine({ s, active }: { s: Status; active: boolean }) {
   const errText = s.error ? (s.error as { message?: string })?.message ?? String(s.error) : null;
   const streamError = active && !s.connected ? s.streamError : undefined;
@@ -435,8 +433,6 @@ function ApprovalSection() {
 }
 
 function App() {
-  const [mode, setMode] = useState<Mode>('sdk');
-
   // SDK mode retrieves URL/state and mints per connection through the local server.
   // The parent API key stays server-side; stream WebSockets connect directly.
   const apiKey = '';
@@ -446,19 +442,12 @@ function App() {
   const [status, setStatus] = useState<Status>({ isLoading: false, connected: false });
   const onStatus = useCallback((p: Partial<Status>) => setStatus((s) => ({ ...s, ...p })), []);
 
-  // Device token (legacy) diagnostic mode: pasted tokens cannot renew single-use stream tokens on retries.
-  const [streamUrl, setStreamUrl] = useState('');
-  const [streamToken, setStreamToken] = useState('');
-  const [applied, setApplied] = useState<{ url?: string; token?: string }>({});
-
   // Shared controls
   const [hasControl, setHasControl] = useState(true);
   const [muted, setMuted] = useState(true);
   const [dark, setDark] = useState(false);
 
-  const device =
-    mode === 'sdk' ? (
-      active ? (
+  const device = active ? (
         <SdkStream
           apiKey={apiKey}
           baseURL={baseURL || undefined}
@@ -469,20 +458,8 @@ function App() {
         />
       ) : (
         <DeviceChrome>
-          <DeviceStream hasControl={hasControl} placeholderLabel="enter API key + device id" />
+          <DeviceStream hasControl={hasControl} placeholderLabel="enter device id" />
         </DeviceChrome>
-      )
-    ) : (
-      <DeviceChrome>
-        <DeviceStream
-          streamUrl={applied.url}
-          streamToken={applied.token}
-          hasControl={hasControl}
-          muted={muted}
-          placeholderLabel="waiting for stream"
-          onConnectionStateChange={(c) => onStatus({ connected: c })}
-        />
-      </DeviceChrome>
     );
 
   return (
@@ -502,16 +479,6 @@ function App() {
 
         <div className="layout">
           <div className="card">
-            <div className="seg">
-              <button data-on={mode === 'sdk'} onClick={() => setMode('sdk')}>
-                SDK
-              </button>
-              <button data-on={mode === 'manual'} onClick={() => setMode('manual')}>
-                Manual URL (legacy)
-              </button>
-            </div>
-
-            {mode === 'sdk' ? (
               <>
                 <div className="field">
                   <label>device id</label>
@@ -547,36 +514,6 @@ function App() {
                   </button>
                 </div>
               </>
-            ) : (
-              <>
-                <div className="field">
-                  <label>streamUrl</label>
-                  <input value={streamUrl} onChange={(e) => setStreamUrl(e.target.value)} placeholder="wss://…" />
-                </div>
-                <div className="field">
-                  <label>Device token (legacy)</label>
-                  <input value={streamToken} onChange={(e) => setStreamToken(e.target.value)} placeholder="token…" />
-                </div>
-                <div className="row">
-                  <button
-                    className="btn btn-primary"
-                    onClick={() => setApplied({ url: streamUrl || undefined, token: streamToken || undefined })}
-                  >
-                    Connect
-                  </button>
-                  <button
-                    className="btn"
-                    onClick={() => {
-                      setApplied({});
-                      setStreamUrl('');
-                      setStreamToken('');
-                    }}
-                  >
-                    Clear
-                  </button>
-                </div>
-              </>
-            )}
 
             <div className="divider" />
             <div className="toggles">
@@ -590,7 +527,7 @@ function App() {
 
             <span className="spacer" />
             <div className="divider" />
-            <StatusLine s={status} active={mode === 'sdk' ? active : !!applied.url} />
+            <StatusLine s={status} active={active} />
           </div>
 
           {device}

@@ -30,9 +30,7 @@ const debugWarn = (...args: any[]) => {
   }
 };
 
-function buildWebSocketUrl(url: string, token?: string): string {
-  if (!token) return url;
-
+function buildWebSocketUrl(url: string, token: string): string {
   const wsUrl = new URL(url, window.location.href);
   wsUrl.searchParams.set('token', token);
   return wsUrl.toString();
@@ -56,7 +54,6 @@ interface UseWebRtcConnectionOptions {
   onPublishError?: (error: PublishErrorEvent) => void;
   onPublishKindsChange?: (kinds: PublishKind[]) => void;
   url: string;
-  token?: string;
   tokenProvider?: () => Promise<string>;
   /** Set by an explicit Retry mount; automatic mounts leave this false. */
   allowOffline?: boolean;
@@ -96,7 +93,6 @@ export function useWebRtcConnection({
   onPublishError,
   onPublishKindsChange,
   url,
-  token,
   tokenProvider,
   allowOffline = false,
   sessionId,
@@ -117,8 +113,6 @@ export function useWebRtcConnection({
     onError: error => publishCallbacks.current.onPublishError?.(error),
   }) };
   const publisher = publisherRef.current.publisher;
-  const tokenRef = useRef(token);
-  tokenRef.current = token;
   const tokenProviderRef = useRef(tokenProvider);
   tokenProviderRef.current = tokenProvider;
   const attemptGenerationRef = useRef(0);
@@ -253,7 +247,7 @@ export function useWebRtcConnection({
     // Whether this attempt's peer connection ever reached 'connected': a later
     // failure is a drop of an open session, an earlier one a failed connect.
     let everConnected = false;
-    const failAttempt = (failure: StreamFailure, stopMedia = !!provider) => {
+    const failAttempt = (failure: StreamFailure, stopMedia = true) => {
       if (!isActive()) return;
       if (failed) return;
       failed = true;
@@ -280,11 +274,12 @@ export function useWebRtcConnection({
     // Set while a startup step runs so the catch below can name the failing step.
     let phase: ConnectionErrorReason = 'unknown';
     try {
-      let streamToken = tokenRef.current;
-      if (provider) {
+      let streamToken: string;
+      { // Keep the acquisition deadline local to this attempt.
         if (!isSecureStreamUrl(url)) throw new Error('Stream token requires a secure WebSocket URL');
         let providerTimer: ReturnType<typeof setTimeout> | undefined;
         phase = 'credentials_unavailable';
+        if (!provider) throw new Error('Stream token provider is required');
         try {
           streamToken = await new Promise<string>((resolve, reject) => {
             providerTimer = setTimeout(
@@ -332,9 +327,9 @@ export function useWebRtcConnection({
       };
       cancelStartupRef.current = cancelStartup;
 
-      ws.onerror = (error) => {
+      ws.onerror = () => {
         if (!isCurrent()) return;
-        updateStatus(provider ? 'WebSocket error' : 'WebSocket error: ' + error);
+        updateStatus('WebSocket error');
       };
 
       // Wait for WebSocket to connect. Teardown settles this wait and removes
@@ -363,7 +358,7 @@ export function useWebRtcConnection({
       if (!isCurrent()) return;
       phase = 'unknown';
 
-      // A server session end closes media in every credential mode. Other
+      // A server session end closes media. Other
       // signaling closes leave a connected media path running, as before.
       ws.onclose = (event) => {
         if (!isCurrent()) return;
@@ -792,7 +787,7 @@ export function useWebRtcConnection({
       if (!isActive()) return;
       if (wsRef.current !== attemptWs) return;
       cancelStartup();
-      updateStatus(provider ? 'Stream connection attempt failed' : 'Error: ' + e);
+      updateStatus('Stream connection attempt failed');
       failAttempt({
         reason: phase,
         // Never forward `e.message`: provider and socket errors can carry the token or a ?token= URL.

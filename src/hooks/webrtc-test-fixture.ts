@@ -164,6 +164,7 @@ export async function fixture(clock?: FakeSchedule) {
     runner.beginRender();
     const result = runner.module.exports.useWebRtcConnection({
       url: 'wss://example.invalid/' + id, sessionId: id, videoRef: video, openUrl,
+      tokenProvider: async () => 'fixture-key',
       ...credentials,
       onConnectionStateChange: (state: boolean) => states.push(state),
       onConnectionFailed: (failure: { reason: string; message: string }) => {
@@ -175,9 +176,11 @@ export async function fixture(clock?: FakeSchedule) {
     runner.flushEffects();
     return result;
   };
-  const mount = (id = 'a', openUrl?: string, credentials?: Credentials) => {
+  const mount = async (id = 'a', openUrl?: string, credentials?: Credentials) => {
     runner.unmount();
-    return render(id, openUrl, credentials);
+    const result = render(id, openUrl, credentials);
+    await tick();
+    return result;
   };
   return {
     hooks, navigator, networkListeners, capture, captureRequests,
@@ -191,6 +194,6 @@ export async function fixture(clock?: FakeSchedule) {
     visibilityChange() { visibilityListeners.forEach(fn => fn()); },
     unmount: runner.unmount,
     fireTimers() { const tasks = [...timers.values()]; timers.clear(); tasks.forEach(fn => fn()); },
-    async negotiate(id = 'a', openUrl?: string) { mount(id, openUrl); sockets[0].open(); await tick(); sockets[0].config(); await tick(); },
+    async negotiate(id = 'a', openUrl?: string) { await mount(id, openUrl); sockets[0].open(); await tick(); sockets[0].config(); await tick(); },
   };
 }

@@ -48,7 +48,7 @@ const sdk = API_KEY ? new MobilerunSDK({
 if (import.meta.main && !API_KEY) {
   console.warn(
     '\n  ! MOBILERUN_API_KEY is not set.\n' +
-      '    Manual URL mode still works. SDK mode needs a key in .env or:\n' +
+      '    Streaming needs a server-side key in .env or:\n' +
       '    MOBILERUN_API_KEY=dr_sk_… bun run example\n',
   );
 }

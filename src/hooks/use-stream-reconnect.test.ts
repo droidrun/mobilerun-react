@@ -47,7 +47,7 @@ test('initial offline, target change and visibility wait for one fresh online at
   let result = r.render();
   expect(result.status).toBe('unavailable');
   const provider = mock(async () => 'fresh');
-  f.mount(result.activeTarget, undefined, { tokenProvider: provider });
+  await f.mount(result.activeTarget, undefined, { tokenProvider: provider });
   r.listeners.visibilitychange.forEach(fn => fn());
   r.render('b');
   result = r.render('b'); // Settle React's render-phase target update.
@@ -63,7 +63,7 @@ test('initial offline, target change and visibility wait for one fresh online at
   r.listeners.visibilitychange.forEach(fn => fn());
   result = r.render('b');
   f.networkChange(true);
-  f.mount(result.activeTarget, undefined, { tokenProvider: provider });
+  await f.mount(result.activeTarget, undefined, { tokenProvider: provider });
   await tick();
   expect(result.streamKey).toBe('1');
   expect(result.activeTarget).toBe('b');
@@ -147,7 +147,7 @@ test('offline switch from connected A to B tears down A and acquires B once on r
   const f = await fixture();
   const provider = mock(async () => 'fresh');
   let result = r.render();
-  f.mount(result.activeTarget, undefined, { tokenProvider: provider });
+  await f.mount(result.activeTarget, undefined, { tokenProvider: provider });
   await tick();
   f.sockets[0].open();
   await tick();
@@ -164,7 +164,7 @@ test('offline switch from connected A to B tears down A and acquires B once on r
   result = r.render('b'); // Observe the snapshot emitted by the new mount's layout effect.
   expect(result.activeTarget).toBe('b');
   expect(result.status).toBe('unavailable');
-  f.mount(result.activeTarget, undefined, { tokenProvider: provider });
+  await f.mount(result.activeTarget, undefined, { tokenProvider: provider });
   await tick();
   expect(oldPeer.closed).toBe(true);
   expect(oldPeer.channels.map(channel => channel.closed)).toEqual([true, true]);
@@ -174,7 +174,7 @@ test('offline switch from connected A to B tears down A and acquires B once on r
   r.network(true);
   f.networkChange(true);
   result = r.render('b');
-  f.mount(result.activeTarget, undefined, { tokenProvider: provider });
+  await f.mount(result.activeTarget, undefined, { tokenProvider: provider });
   await tick();
   expect(result.attempt).toBe(0);
   expect(result.status).toBe('reconnecting');
@@ -194,7 +194,7 @@ test('offline render followed by online commit starts one provider call without 
   r.navigator.onLine = true;
   r.commit();
   const result = r.render();
-  f.mount(result.activeTarget, undefined, { tokenProvider: provider, onConnectionAttemptStarted: result.onConnectionAttemptStarted });
+  await f.mount(result.activeTarget, undefined, { tokenProvider: provider, onConnectionAttemptStarted: result.onConnectionAttemptStarted });
   await tick();
   expect(result.streamKey).toBe('0');
   expect(result.status).toBe('connecting');
@@ -212,7 +212,7 @@ test('explicit Retry offline opens once, reports one failure and resumes once on
   f.networkChange(false);
   const provider = mock(async () => 'fresh');
   let result = r.render();
-  f.mount(result.activeTarget, undefined, { tokenProvider: provider, allowOffline: result.allowOffline });
+  await f.mount(result.activeTarget, undefined, { tokenProvider: provider, allowOffline: result.allowOffline });
   r.listeners.visibilitychange.forEach(fn => fn());
   r.clock.advance(60_000);
   await tick();
@@ -220,7 +220,7 @@ test('explicit Retry offline opens once, reports one failure and resumes once on
   expect(f.sockets).toHaveLength(0);
   result.retry();
   result = r.render();
-  f.mount(result.activeTarget, undefined, {
+  await f.mount(result.activeTarget, undefined, {
     tokenProvider: provider, allowOffline: result.allowOffline,
     onConnectionAttemptStarted: result.onConnectionAttemptStarted,
   });
@@ -250,7 +250,7 @@ test('explicit Retry offline opens once, reports one failure and resumes once on
   r.network(true);
   f.networkChange(true);
   result = r.render();
-  f.mount(result.activeTarget, undefined, { tokenProvider: provider, allowOffline: result.allowOffline });
+  await f.mount(result.activeTarget, undefined, { tokenProvider: provider, allowOffline: result.allowOffline });
   await tick();
   r.network(true);
   r.listeners.visibilitychange.forEach(fn => fn());
@@ -271,12 +271,12 @@ test('an automatic target change cannot reuse the explicit offline Retry permiss
   let result = r.render();
   result.retry();
   result = r.render();
-  f.mount(result.activeTarget, undefined, { tokenProvider: provider, allowOffline: result.allowOffline });
+  await f.mount(result.activeTarget, undefined, { tokenProvider: provider, allowOffline: result.allowOffline });
   await tick();
   expect(provider).toHaveBeenCalledTimes(1);
   r.render('b');
   result = r.render('b');
-  f.mount(result.activeTarget, undefined, { tokenProvider: provider, allowOffline: result.allowOffline });
+  await f.mount(result.activeTarget, undefined, { tokenProvider: provider, allowOffline: result.allowOffline });
   await tick();
   expect(result.allowOffline).toBe(false);
   expect(provider).toHaveBeenCalledTimes(1);
@@ -291,7 +291,7 @@ test('offline Retry keeps healthy media without minting or remounting', async ()
   const f = await fixture();
   const provider = mock(async () => 'fresh');
   let result = r.render();
-  f.mount('a', undefined, { tokenProvider: provider });
+  await f.mount('a', undefined, { tokenProvider: provider });
   await tick();
   f.sockets[0].open();
   await tick();
@@ -330,7 +330,7 @@ test('offline Retry double taps share one live provider and socket attempt', asy
   result.retry();
   result.retry(); // Before React commits the requested mount.
   result = r.render();
-  f.mount('a', undefined, { tokenProvider: provider, allowOffline: result.allowOffline, onConnectionAttemptStarted: result.onConnectionAttemptStarted });
+  await f.mount('a', undefined, { tokenProvider: provider, allowOffline: result.allowOffline, onConnectionAttemptStarted: result.onConnectionAttemptStarted });
   result.retry(); // The provider is still live.
   expect(r.render().streamKey).toBe('1');
   pending.resolve('fresh');
@@ -352,7 +352,7 @@ test.each([['opening', 0], ['open', 1]] as const)('online return keeps the force
   let result = r.render();
   result.retry();
   result = r.render();
-  f.mount('a', undefined, { tokenProvider: provider, allowOffline: result.allowOffline, onConnectionAttemptStarted: result.onConnectionAttemptStarted });
+  await f.mount('a', undefined, { tokenProvider: provider, allowOffline: result.allowOffline, onConnectionAttemptStarted: result.onConnectionAttemptStarted });
   await tick();
   const socket = f.sockets[0];
   const enterPhase = { opening: () => {}, open: () => socket.open() };
@@ -386,11 +386,11 @@ test('online return discards a forced provider wait before opening one fresh soc
   let result = r.render();
   result.retry();
   result = r.render();
-  f.mount('a', undefined, { tokenProvider: provider, allowOffline: result.allowOffline, onConnectionAttemptStarted: result.onConnectionAttemptStarted });
+  await f.mount('a', undefined, { tokenProvider: provider, allowOffline: result.allowOffline, onConnectionAttemptStarted: result.onConnectionAttemptStarted });
   r.network(true);
   f.networkChange(true);
   result = r.render();
-  f.mount('a', undefined, { tokenProvider: provider, allowOffline: result.allowOffline, onConnectionAttemptStarted: result.onConnectionAttemptStarted });
+  await f.mount('a', undefined, { tokenProvider: provider, allowOffline: result.allowOffline, onConnectionAttemptStarted: result.onConnectionAttemptStarted });
   pending.resolve('obsolete');
   await tick();
   expect(result.streamKey).toBe('2');
