@@ -127,9 +127,10 @@ and must not be used to cache a stream token.
 
 ## Migrating to 1.0.0
 
-Static `DeviceStream.streamToken`, `RemoteControl.token`, and the hook's returned `streamToken`
-are removed. The deprecated device field is removed from the API on **2027-01-31**. Responses
-that still carry it are accepted as metadata, but it is never read for credentials.
+Static `DeviceStream.streamToken`, `RemoteControl.token`, `useDeviceStream`'s returned `streamToken`,
+and `useWebRtcConnection`'s `token` option are removed. Migrate `useWebRtcConnection({ token })`
+to `useWebRtcConnection({ tokenProvider })`. The deprecated device field is removed from the API
+on **2027-01-31**. Responses that still carry it are accepted as metadata, but it is never read for credentials.
 
 Use the server route and async provider shown above instead of passing a static credential.
 `useDeviceStream` continues to return the original `device`, URL, state, polling helpers and

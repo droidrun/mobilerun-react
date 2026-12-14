@@ -71,12 +71,6 @@ const HARNESS_CSS = `
     border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px;
     box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.04);
   }
-  .seg { display: flex; gap: 4px; padding: 4px; background: var(--secondary); border: 1px solid var(--border); border-radius: 10px; }
-  .seg button {
-    flex: 1; border: 0; background: transparent; color: var(--muted-foreground); font: inherit; font-weight: 600;
-    font-size: 13px; padding: 7px 10px; border-radius: 7px; cursor: pointer; transition: all .15s;
-  }
-  .seg button[data-on="true"] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
   .field { display: flex; flex-direction: column; gap: 6px; }
   .field label { font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
   .field input {

@@ -115,8 +115,9 @@ never reuses a token it returns. **Use it: stream tokens are single-use, so only
 ### Migrating to 1.0.0
 
 The static `DeviceStream.streamToken` and `RemoteControl.token` props and the
-`useDeviceStream().streamToken` return field are removed. Device metadata may still contain the
-old field until its API removal on **2027-01-31**; this library ignores it.
+`useDeviceStream().streamToken` return field and `useWebRtcConnection`'s `token` option are removed.
+Migrate `useWebRtcConnection({ token })` to `useWebRtcConnection({ tokenProvider })`.
+Device metadata may still contain the old field until its API removal on **2027-01-31**; this library ignores it.
 
 Replace static props with `tokenProvider` as above. Keep using `useDeviceStream` for
 `streamUrl`, `state`, `device`, polling and `resume`. Your authenticated backend must authorize

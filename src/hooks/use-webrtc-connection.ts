@@ -247,14 +247,12 @@ export function useWebRtcConnection({
     // Whether this attempt's peer connection ever reached 'connected': a later
     // failure is a drop of an open session, an earlier one a failed connect.
     let everConnected = false;
-    const failAttempt = (failure: StreamFailure, stopMedia = true) => {
+    const failAttempt = (failure: StreamFailure) => {
       if (!isActive()) return;
       if (failed) return;
       failed = true;
-      if (stopMedia) {
-        reportConnectionState(false);
-        stop();
-      }
+      reportConnectionState(false);
+      stop();
       onConnectionFailedRef.current?.(failure);
     };
     // Reset ICE buffering state for the new session.
@@ -275,32 +273,32 @@ export function useWebRtcConnection({
     let phase: ConnectionErrorReason = 'unknown';
     try {
       let streamToken: string;
-      { // Keep the acquisition deadline local to this attempt.
-        if (!isSecureStreamUrl(url)) throw new Error('Stream token requires a secure WebSocket URL');
-        let providerTimer: ReturnType<typeof setTimeout> | undefined;
-        phase = 'credentials_unavailable';
-        if (!provider) throw new Error('Stream token provider is required');
-        try {
-          streamToken = await new Promise<string>((resolve, reject) => {
-            providerTimer = setTimeout(
-              () => reject(new Error('Stream token provider timeout')),
-              STREAM_TOKEN_PROVIDER_TIMEOUT_MS,
-            );
-            cancelStartup = () => {
-              clearTimeout(providerTimer);
-              reject(new Error('Stream token request cancelled'));
-            };
-            cancelStartupRef.current = cancelStartup;
-            Promise.resolve(provider()).then(resolve, reject);
-          });
-        } finally {
-          clearTimeout(providerTimer);
-          if (cancelStartupRef.current === cancelStartup) cancelStartupRef.current = null;
-        }
-        if (!isActive()) return;
-        if (!streamToken?.trim()) throw new Error('Stream token provider returned an empty stream token');
-        phase = 'unknown';
+      phase = 'credentials_unavailable';
+      if (!provider) throw new Error('Stream token provider is required');
+      phase = 'unknown';
+      if (!isSecureStreamUrl(url)) throw new Error('Stream token requires a secure WebSocket URL');
+      let providerTimer: ReturnType<typeof setTimeout> | undefined;
+      phase = 'credentials_unavailable';
+      try {
+        streamToken = await new Promise<string>((resolve, reject) => {
+          providerTimer = setTimeout(
+            () => reject(new Error('Stream token provider timeout')),
+            STREAM_TOKEN_PROVIDER_TIMEOUT_MS,
+          );
+          cancelStartup = () => {
+            clearTimeout(providerTimer);
+            reject(new Error('Stream token request cancelled'));
+          };
+          cancelStartupRef.current = cancelStartup;
+          Promise.resolve(provider()).then(resolve, reject);
+        });
+      } finally {
+        clearTimeout(providerTimer);
+        if (cancelStartupRef.current === cancelStartup) cancelStartupRef.current = null;
       }
+      if (!isActive()) return;
+      if (!streamToken?.trim()) throw new Error('Stream token provider returned an empty stream token');
+      phase = 'unknown';
       if (!isActive() || (!allowOffline && !browserReportsOnline())) return;
       const wsUrl = buildWebSocketUrl(url, streamToken);
       const ws = new WebSocket(wsUrl);
@@ -368,7 +366,7 @@ export function useWebRtcConnection({
           reason: 'disconnected',
           message: `Signaling connection closed (code ${event.code})`,
         };
-        if (event.code === 1001) return failAttempt(dropped, true);
+        if (event.code === 1001) return failAttempt(dropped);
         if (peerConnectionRef.current?.connectionState === 'connected') return;
         failAttempt(dropped);
       };

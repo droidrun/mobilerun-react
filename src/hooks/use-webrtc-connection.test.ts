@@ -552,6 +552,16 @@ test.each([
   f.unmount();
 });
 
+test('missing provider on an insecure active stream reports credentials_unavailable', async () => {
+  const f = await fixture();
+  await f.mount('a', undefined, { url: 'ws://stream.example.invalid/a', tokenProvider: undefined });
+  f.fireTimers();
+  await tick();
+  expect(f.failureInfos).toEqual([{ reason: 'credentials_unavailable', message: 'Stream token provider failed' }]);
+  expect(f.sockets).toEqual([]);
+  f.unmount();
+});
+
 // Failure reasons (stream client contract v1). The reason list lives in lib/stream-error.ts.
 const reasons = (f: { failureInfos: { reason: string }[] }) => f.failureInfos.map(i => i.reason);
 

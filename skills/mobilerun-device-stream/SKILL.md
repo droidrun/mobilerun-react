@@ -15,7 +15,7 @@ Use a browser with WebRTC. Keep device authorization and token minting on your b
 
 On your Node backend, use `client.streamTokens.create({ deviceId, ttlSeconds, allowedOrigins })`
 from `@mobilerun/sdk` 6.3.1 or later. The client reads the server's `MOBILERUN_API_KEY`; the method
-returns `{ key, keyId, expiresAt }`. `ttlSeconds` defaults to 120 seconds (range 60–300).
+returns `{ key, keyId, expiresAt }`. `ttlSeconds` defaults to 120 seconds (range 60–86400).
 Tokens start with `dr_st_`; `dr_sk_` can appear during the prefix transition. Treat both as opaque.
 Each token is single-use. `allowedOrigins` binds browser use to the listed sites, for example
 `['https://partner.example']`; configure the list on the server.
