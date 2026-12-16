@@ -30,7 +30,7 @@ describe('signalling/client frames', () => {
     });
     test(`requestRtcConfiguration is the first frame sent: ${e.name}`, async () => {
       const f = await fixture();
-      f.mount(e.json.sessionId);
+      await f.mount(e.json.sessionId);
       f.sockets[0].open();
       await tick();
       expect(f.sockets[0].sent[0]).toEqual(e.json);
@@ -102,7 +102,7 @@ describe('signalling/client frames', () => {
   for (const e of examples('client-keep-alive')) {
     test(`keepAlive: ${e.name}`, async () => {
       const f = await fixture();
-      f.mount(e.json.sessionId);
+      await f.mount(e.json.sessionId);
       f.sockets[0].open();
       await tick();
       expect(f.scheduled.filter((s) => s.kind === 'interval').map((s) => s.ms)).toEqual([
@@ -133,7 +133,7 @@ describe('signalling/sequence', () => {
 
   test('handshake timeouts', async () => {
     const f = await fixture();
-    f.mount();
+    await f.mount();
     expect(f.scheduled.map((s) => s.ms)).toContain(timing.ws_open_timeout_ms);
     f.sockets[0].open();
     await tick();
@@ -210,7 +210,7 @@ describe('signalling/server frames', () => {
   for (const e of examples('server-screenshot')) {
     test(`screenshot: ${e.name}`, async () => {
       const f = await fixture();
-      const result = f.mount() as any;
+      const result = await f.mount() as any;
       const received: unknown[] = [];
       result.pendingScreenshotResolversRef.current.set(e.json.id, (v: unknown) => received.push(v));
       f.sockets[0].open();
@@ -226,7 +226,7 @@ describe('signalling/server frames', () => {
   for (const e of examples('server-screenshot-error')) {
     test(`screenshotError: ${e.name}`, async () => {
       const f = await fixture();
-      const result = f.mount() as any;
+      const result = await f.mount() as any;
       const received: unknown[] = [];
       result.pendingScreenshotRejectersRef.current.set(e.json.id, (v: unknown) => received.push(v));
       f.sockets[0].open();

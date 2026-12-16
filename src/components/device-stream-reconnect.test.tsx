@@ -41,3 +41,10 @@ test('the reconnect controller stays disabled without a URL', () => {
   renderToStaticMarkup(<DeviceStream hasControl deviceState="ready" />);
   expect(seen.at(-1)?.enabled).toBe(false);
 });
+
+test('historical static credentials do not enter the reconnect target', () => {
+  const historical = { streamToken: 'stale-device-token' };
+  renderToStaticMarkup(<DeviceStream {...historical} hasControl streamUrl={url} tokenProvider={async () => 'fresh'} />);
+  expect(seen.at(-1)?.target).toEqual({ url: 'wss://example.invalid/s' });
+  expect(seen.at(-1)?.targetKey).toBe('wss://example.invalid/s');
+});

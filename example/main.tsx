@@ -71,12 +71,6 @@ const HARNESS_CSS = `
     border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px;
     box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.04);
   }
-  .seg { display: flex; gap: 4px; padding: 4px; background: var(--secondary); border: 1px solid var(--border); border-radius: 10px; }
-  .seg button {
-    flex: 1; border: 0; background: transparent; color: var(--muted-foreground); font: inherit; font-weight: 600;
-    font-size: 13px; padding: 7px 10px; border-radius: 7px; cursor: pointer; transition: all .15s;
-  }
-  .seg button[data-on="true"] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
   .field { display: flex; flex-direction: column; gap: 6px; }
   .field label { font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
   .field input {
@@ -241,8 +235,6 @@ function SdkStream({
     </DeviceChrome>
   );
 }
-
-type Mode = 'sdk' | 'manual';
 
 function StatusLine({ s, active }: { s: Status; active: boolean }) {
   const errText = s.error ? (s.error as { message?: string })?.message ?? String(s.error) : null;
@@ -435,9 +427,7 @@ function ApprovalSection() {
 }
 
 function App() {
-  const [mode, setMode] = useState<Mode>('sdk');
-
-  // SDK mode retrieves URL/state and mints per connection through the local server.
+  // The SDK retrieves URL/state and mints per connection through the local server.
   // The parent API key stays server-side; stream WebSockets connect directly.
   const apiKey = '';
   const baseURL = typeof window === 'undefined' ? '/api/v1' : `${window.location.origin}/api/v1`;
@@ -446,44 +436,25 @@ function App() {
   const [status, setStatus] = useState<Status>({ isLoading: false, connected: false });
   const onStatus = useCallback((p: Partial<Status>) => setStatus((s) => ({ ...s, ...p })), []);
 
-  // Device token (legacy) diagnostic mode: pasted tokens cannot renew single-use stream tokens on retries.
-  const [streamUrl, setStreamUrl] = useState('');
-  const [streamToken, setStreamToken] = useState('');
-  const [applied, setApplied] = useState<{ url?: string; token?: string }>({});
-
   // Shared controls
   const [hasControl, setHasControl] = useState(true);
   const [muted, setMuted] = useState(true);
   const [dark, setDark] = useState(false);
 
-  const device =
-    mode === 'sdk' ? (
-      active ? (
-        <SdkStream
-          apiKey={apiKey}
-          baseURL={baseURL || undefined}
-          deviceId={deviceId}
-          hasControl={hasControl}
-          muted={muted}
-          onStatus={onStatus}
-        />
-      ) : (
-        <DeviceChrome>
-          <DeviceStream hasControl={hasControl} placeholderLabel="enter API key + device id" />
-        </DeviceChrome>
-      )
-    ) : (
-      <DeviceChrome>
-        <DeviceStream
-          streamUrl={applied.url}
-          streamToken={applied.token}
-          hasControl={hasControl}
-          muted={muted}
-          placeholderLabel="waiting for stream"
-          onConnectionStateChange={(c) => onStatus({ connected: c })}
-        />
-      </DeviceChrome>
-    );
+  const device = active ? (
+    <SdkStream
+      apiKey={apiKey}
+      baseURL={baseURL || undefined}
+      deviceId={deviceId}
+      hasControl={hasControl}
+      muted={muted}
+      onStatus={onStatus}
+    />
+  ) : (
+    <DeviceChrome>
+      <DeviceStream hasControl={hasControl} placeholderLabel="enter device id" />
+    </DeviceChrome>
+  );
 
   return (
     <div className={dark ? 'app dark' : 'app'}>
@@ -502,81 +473,39 @@ function App() {
 
         <div className="layout">
           <div className="card">
-            <div className="seg">
-              <button data-on={mode === 'sdk'} onClick={() => setMode('sdk')}>
-                SDK
+            <div className="field">
+              <label>device id</label>
+              <input value={deviceId} onChange={(e) => setDeviceId(e.target.value)} placeholder="device_…" />
+            </div>
+            <p className="hint">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="7.5" cy="15.5" r="5.5" />
+                <path d="m21 2-9.6 9.6" />
+                <path d="m15.5 7.5 3 3L22 7l-3-3" />
+              </svg>
+              <span>
+                The SDK helper keeps <code>MOBILERUN_API_KEY</code> server-side. The stream WebSocket connects
+                directly with <code>?token=</code>.
+              </span>
+            </p>
+            <div className="row">
+              <button className="btn btn-primary" disabled={!deviceId} onClick={() => setActive(true)}>
+                Connect
               </button>
-              <button data-on={mode === 'manual'} onClick={() => setMode('manual')}>
-                Manual URL (legacy)
+              <button className="btn" onClick={() => setActive(false)}>
+                Disconnect
               </button>
             </div>
-
-            {mode === 'sdk' ? (
-              <>
-                <div className="field">
-                  <label>device id</label>
-                  <input value={deviceId} onChange={(e) => setDeviceId(e.target.value)} placeholder="device_…" />
-                </div>
-                <p className="hint">
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <circle cx="7.5" cy="15.5" r="5.5" />
-                    <path d="m21 2-9.6 9.6" />
-                    <path d="m15.5 7.5 3 3L22 7l-3-3" />
-                  </svg>
-                  <span>
-                    The SDK helper keeps <code>MOBILERUN_API_KEY</code> server-side. The stream WebSocket connects
-                    directly with <code>?token=</code>.
-                  </span>
-                </p>
-                <div className="row">
-                  <button className="btn btn-primary" disabled={!deviceId} onClick={() => setActive(true)}>
-                    Connect
-                  </button>
-                  <button className="btn" onClick={() => setActive(false)}>
-                    Disconnect
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="field">
-                  <label>streamUrl</label>
-                  <input value={streamUrl} onChange={(e) => setStreamUrl(e.target.value)} placeholder="wss://…" />
-                </div>
-                <div className="field">
-                  <label>Device token (legacy)</label>
-                  <input value={streamToken} onChange={(e) => setStreamToken(e.target.value)} placeholder="token…" />
-                </div>
-                <div className="row">
-                  <button
-                    className="btn btn-primary"
-                    onClick={() => setApplied({ url: streamUrl || undefined, token: streamToken || undefined })}
-                  >
-                    Connect
-                  </button>
-                  <button
-                    className="btn"
-                    onClick={() => {
-                      setApplied({});
-                      setStreamUrl('');
-                      setStreamToken('');
-                    }}
-                  >
-                    Clear
-                  </button>
-                </div>
-              </>
-            )}
 
             <div className="divider" />
             <div className="toggles">
@@ -590,7 +519,7 @@ function App() {
 
             <span className="spacer" />
             <div className="divider" />
-            <StatusLine s={status} active={mode === 'sdk' ? active : !!applied.url} />
+            <StatusLine s={status} active={active} />
           </div>
 
           {device}

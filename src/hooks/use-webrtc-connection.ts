@@ -30,9 +30,7 @@ const debugWarn = (...args: any[]) => {
   }
 };
 
-function buildWebSocketUrl(url: string, token?: string): string {
-  if (!token) return url;
-
+function buildWebSocketUrl(url: string, token: string): string {
   const wsUrl = new URL(url, window.location.href);
   wsUrl.searchParams.set('token', token);
   return wsUrl.toString();
@@ -56,7 +54,6 @@ interface UseWebRtcConnectionOptions {
   onPublishError?: (error: PublishErrorEvent) => void;
   onPublishKindsChange?: (kinds: PublishKind[]) => void;
   url: string;
-  token?: string;
   tokenProvider?: () => Promise<string>;
   /** Set by an explicit Retry mount; automatic mounts leave this false. */
   allowOffline?: boolean;
@@ -96,7 +93,6 @@ export function useWebRtcConnection({
   onPublishError,
   onPublishKindsChange,
   url,
-  token,
   tokenProvider,
   allowOffline = false,
   sessionId,
@@ -117,8 +113,6 @@ export function useWebRtcConnection({
     onError: error => publishCallbacks.current.onPublishError?.(error),
   }) };
   const publisher = publisherRef.current.publisher;
-  const tokenRef = useRef(token);
-  tokenRef.current = token;
   const tokenProviderRef = useRef(tokenProvider);
   tokenProviderRef.current = tokenProvider;
   const attemptGenerationRef = useRef(0);
@@ -253,14 +247,12 @@ export function useWebRtcConnection({
     // Whether this attempt's peer connection ever reached 'connected': a later
     // failure is a drop of an open session, an earlier one a failed connect.
     let everConnected = false;
-    const failAttempt = (failure: StreamFailure, stopMedia = !!provider) => {
+    const failAttempt = (failure: StreamFailure) => {
       if (!isActive()) return;
       if (failed) return;
       failed = true;
-      if (stopMedia) {
-        reportConnectionState(false);
-        stop();
-      }
+      reportConnectionState(false);
+      stop();
       onConnectionFailedRef.current?.(failure);
     };
     // Reset ICE buffering state for the new session.
@@ -280,32 +272,31 @@ export function useWebRtcConnection({
     // Set while a startup step runs so the catch below can name the failing step.
     let phase: ConnectionErrorReason = 'unknown';
     try {
-      let streamToken = tokenRef.current;
-      if (provider) {
-        if (!isSecureStreamUrl(url)) throw new Error('Stream token requires a secure WebSocket URL');
-        let providerTimer: ReturnType<typeof setTimeout> | undefined;
+      if (!provider) {
         phase = 'credentials_unavailable';
-        try {
-          streamToken = await new Promise<string>((resolve, reject) => {
-            providerTimer = setTimeout(
-              () => reject(new Error('Stream token provider timeout')),
-              STREAM_TOKEN_PROVIDER_TIMEOUT_MS,
-            );
-            cancelStartup = () => {
-              clearTimeout(providerTimer);
-              reject(new Error('Stream token request cancelled'));
-            };
-            cancelStartupRef.current = cancelStartup;
-            Promise.resolve(provider()).then(resolve, reject);
-          });
-        } finally {
-          clearTimeout(providerTimer);
-          if (cancelStartupRef.current === cancelStartup) cancelStartupRef.current = null;
-        }
-        if (!isActive()) return;
-        if (!streamToken?.trim()) throw new Error('Stream token provider returned an empty stream token');
-        phase = 'unknown';
+        throw new Error('Stream token provider is required');
       }
+      if (!isSecureStreamUrl(url)) throw new Error('Stream token requires a secure WebSocket URL');
+      let providerTimer: ReturnType<typeof setTimeout> | undefined;
+      phase = 'credentials_unavailable';
+      const streamToken = await new Promise<string>((resolve, reject) => {
+        providerTimer = setTimeout(
+          () => reject(new Error('Stream token provider timeout')),
+          STREAM_TOKEN_PROVIDER_TIMEOUT_MS,
+        );
+        cancelStartup = () => {
+          clearTimeout(providerTimer);
+          reject(new Error('Stream token request cancelled'));
+        };
+        cancelStartupRef.current = cancelStartup;
+        Promise.resolve(provider()).then(resolve, reject);
+      }).finally(() => {
+        clearTimeout(providerTimer);
+        if (cancelStartupRef.current === cancelStartup) cancelStartupRef.current = null;
+      });
+      if (!isActive()) return;
+      if (!streamToken?.trim()) throw new Error('Stream token provider returned an empty stream token');
+      phase = 'unknown';
       if (!isActive() || (!allowOffline && !browserReportsOnline())) return;
       const wsUrl = buildWebSocketUrl(url, streamToken);
       const ws = new WebSocket(wsUrl);
@@ -332,9 +323,9 @@ export function useWebRtcConnection({
       };
       cancelStartupRef.current = cancelStartup;
 
-      ws.onerror = (error) => {
+      ws.onerror = () => {
         if (!isCurrent()) return;
-        updateStatus(provider ? 'WebSocket error' : 'WebSocket error: ' + error);
+        updateStatus('WebSocket error');
       };
 
       // Wait for WebSocket to connect. Teardown settles this wait and removes
@@ -363,7 +354,7 @@ export function useWebRtcConnection({
       if (!isCurrent()) return;
       phase = 'unknown';
 
-      // A server session end closes media in every credential mode. Other
+      // A server session end closes media. Other
       // signaling closes leave a connected media path running, as before.
       ws.onclose = (event) => {
         if (!isCurrent()) return;
@@ -373,7 +364,7 @@ export function useWebRtcConnection({
           reason: 'disconnected',
           message: `Signaling connection closed (code ${event.code})`,
         };
-        if (event.code === 1001) return failAttempt(dropped, true);
+        if (event.code === 1001) return failAttempt(dropped);
         if (peerConnectionRef.current?.connectionState === 'connected') return;
         failAttempt(dropped);
       };
@@ -792,7 +783,7 @@ export function useWebRtcConnection({
       if (!isActive()) return;
       if (wsRef.current !== attemptWs) return;
       cancelStartup();
-      updateStatus(provider ? 'Stream connection attempt failed' : 'Error: ' + e);
+      updateStatus('Stream connection attempt failed');
       failAttempt({
         reason: phase,
         // Never forward `e.message`: provider and socket errors can carry the token or a ?token= URL.

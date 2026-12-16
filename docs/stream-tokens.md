@@ -2,7 +2,7 @@
 
 # Stream tokens
 
-The object API helpers (`MobilerunSDK`, `devices.fromId`, `verifyWebhook`) require `@mobilerun/sdk` 6.2 or later. The backend stream-token helpers below require `@mobilerun/sdk` 6.3.0 or later on Node. The `{ client, deviceId }` hook form works with older SDKs; the peer dependency range remains `>=2.0.0`.
+The object API helpers (`MobilerunSDK`, `devices.fromId`, `verifyWebhook`) require `@mobilerun/sdk` 6.2 or later. The backend stream-token helpers below require `@mobilerun/sdk` 6.3.1 or later on Node. The `{ client, deviceId }` hook form works with older SDKs; the peer dependency range remains `>=2.0.0`.
 
 Keep the API key on your backend. Use `useDeviceStream` for the URL and device state, and supply a
 `tokenProvider` that calls your backend for a fresh single-use stream token before every WebSocket
@@ -55,7 +55,7 @@ export async function mintStreamToken(deviceId: string): Promise<Response> {
 ```
 
 `client.streamTokens.create({ deviceId, ttlSeconds, allowedOrigins })` returns
-`{ key, keyId, expiresAt }`. TTL is 60–300 seconds, default 120. Configure `allowedOrigins` on
+`{ key, keyId, expiresAt }`. TTL is 60–86400 seconds, default 120. Configure `allowedOrigins` on
 the server with your browser app's exact origins. Each stream token is single-use and device-scoped.
 Revoke it on the server with `await client.streamTokens.delete(keyId)`. `expiresAt` is diagnostic
 metadata, not a browser permission or validity check. Do not log or cache stream tokens.
@@ -116,28 +116,32 @@ Supply an existing stream URL and the same server-backed callback:
 ```
 
 `tokenProvider?: () => Promise<string>` is supported by `DeviceStream` and `RemoteControl`.
-It is awaited once immediately before each socket allocation. It takes precedence over static
-`streamToken`/`token`; a rejection or empty stream token fails that attempt with no fallback. Pending results
+A provider is required for an active stream and awaited once immediately before each socket
+allocation. A missing provider, rejection or empty stream token fails with `credentials_unavailable`. Pending results
 after stop, device switch or unmount are ignored. Changing callback identity does not reconnect a
 healthy stream. An ICE credential refresh on an existing socket does not call it again.
-A server signaling close with code 1001 ends media/control in every mode and triggers the existing
-bounded reconnect policy. Other signaling closes keep a connected media path running. Provider mode
+A server signaling close with code 1001 ends media/control and triggers the existing
+bounded reconnect policy. Other signaling closes keep a connected media path running. The provider
 mints a fresh stream token for each new socket. `onStreamHealed` can refresh URL/state; it is not per retry
 and must not be used to cache a stream token.
 
-## Device token (legacy)
+## Migrating to 1.0.0
 
-Static `DeviceStream.streamToken`, `RemoteControl.token`, and the hook's returned `streamToken` are
-**deprecated**, retained for existing consumers. `DeviceStream` logs one console warning per mount
-when it runs on a static token; `tokenProvider` wins when both are given.
+Static `DeviceStream.streamToken`, `RemoteControl.token`, `useDeviceStream`'s returned `streamToken`,
+and `useWebRtcConnection`'s `token` option are removed. Migrate `useWebRtcConnection({ token })`
+to `useWebRtcConnection({ tokenProvider })`. The deprecated device field is removed from the API
+on **2027-01-31**. Responses that still carry it are accepted as metadata, but it is never read for credentials.
 
-**Exception to the no-reuse rule:** with a static token the SDK does not fetch anything new; it sends
-the same value on the first connect and on every reconnect, until the device token (legacy) is removed. Stream
-tokens are single-use, so a stream token passed statically that was already admitted or rejected fails the retry attempts
-(`connection_refused`) and ends in the Retry state. A long-lived device token (legacy) keeps reconnecting.
-`tokenProvider` is the recommended path and the only one that works with single-use stream tokens. Manual
-URL/token mode is a device token (legacy) diagnostic path; a pasted single-use stream token cannot reconnect after admission. `useDeviceStream` also still accepts
-`{ client, deviceId }` with a plain `Mobilerun` client.
+Use the server route and async provider shown above instead of passing a static credential.
+`useDeviceStream` continues to return the original `device`, URL, state, polling helpers and
+`resume`; it also still accepts `{ client, deviceId }` with a plain `Mobilerun` client.
+The server authenticates the user and authorizes their device before minting. Both the API key
+and its creator role need `stream_key.create`, `device.stream`, and `device.control`.
+Use a fresh single-use key for every attempt, including reconnects. Never embed keys in HTML,
+persist them or fall back to an old credential. URL-less placeholders do not require a provider.
+
+The local example omits `allowedOrigins` because it accepts loopback hosts, including `127.0.0.1`;
+production apps must use their configured browser origin, never reflect arbitrary input.
 
 ## Network recovery
 

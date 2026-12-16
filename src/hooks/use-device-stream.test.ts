@@ -380,3 +380,30 @@ test('resume is undefined without a handle method and on the client path', async
   expect(handle.resume).toBeUndefined();
   expect(client.resume).toBeUndefined();
 });
+
+// Literal metadata before and after the API removal; the original object stays available.
+test.each([
+  ['new', {
+    id: 'dev_1', activeTaskId: '', assignedAt: null, createdAt: '2026-12-14T12:00:00Z',
+    name: 'Test device', platform: 'android', state: 'ready', stateMessage: '',
+    streamUrl: 'wss://stream.example/ws', taskCount: 0, terminatesAt: null,
+    type: 'cloud', updatedAt: '2026-12-14T12:00:00Z',
+  } satisfies NonNullable<UseDeviceStreamResult['device']>],
+  ['old', {
+    id: 'dev_1', activeTaskId: '', assignedAt: null, createdAt: '2026-12-14T12:00:00Z',
+    name: 'Test device', platform: 'android', state: 'ready', stateMessage: '',
+    streamUrl: 'wss://stream.example/ws', streamToken: 'stale-device-token',
+    taskCount: 0, terminatesAt: null, type: 'cloud', updatedAt: '2026-12-14T12:00:00Z',
+  } satisfies NonNullable<UseDeviceStreamResult['device']>],
+] as const)('%s metadata returns URL/state without a stream credential field', async (_shape, metadata) => {
+  const f = await harness();
+  const options = { device: { id: 'dev_1', refresh: async () => metadata }, pollIntervalMs: 0 };
+  f.render(options);
+  await tick();
+  const result = f.render(options);
+  expect(result.streamUrl).toBe('wss://stream.example/ws');
+  expect(result.state).toBe('ready');
+  expect(result.device).toBe(metadata);
+  expect(result).not.toHaveProperty('streamToken');
+  f.unmount();
+});

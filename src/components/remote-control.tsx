@@ -28,9 +28,7 @@ interface RemoteControlProps {
   // url is the URL of the instance to connect to.
   url: string;
 
-  /** @deprecated Device token (legacy). Use tokenProvider to acquire a fresh stream token for each connection attempt. */
-  token?: string;
-  /** Resolves a fresh stream token before each WebSocket attempt. Overrides token. */
+  /** Required for an active stream; resolves a fresh stream token before each WebSocket attempt. */
   tokenProvider?: () => Promise<string>;
   /** Permit one explicitly requested Retry mount despite advisory offline. */
   allowOffline?: boolean;
@@ -150,7 +148,6 @@ export const RemoteControl = forwardRef<DeviceStreamHandle | RemoteControlHandle
       onPublishKindsChange,
       className,
       url,
-      token,
       tokenProvider,
       allowOffline,
       sessionId: propSessionId,
@@ -190,7 +187,6 @@ export const RemoteControl = forwardRef<DeviceStreamHandle | RemoteControlHandle
       onPublishError,
       onPublishKindsChange,
       url,
-      token,
       tokenProvider,
       allowOffline,
       sessionId,

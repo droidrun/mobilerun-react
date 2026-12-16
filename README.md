@@ -47,7 +47,7 @@
 <strong>Requirements</strong>
 <ul>
   <li>React and React DOM 18 or 19, in a browser with WebRTC.</li>
-  <li><code>@mobilerun/sdk &gt;=2.0.0</code>; object helpers need 6.2+, webhook example 6.2.1+, stream-token examples 6.3.0+.</li>
+  <li><code>@mobilerun/sdk &gt;=2.0.0</code>; object helpers need 6.2+, webhook example 6.2.1+, stream-token examples 6.3.1+.</li>
   <li>A Mobilerun API key on your server.</li>
 </ul>
 </td>
@@ -65,11 +65,11 @@ npm install @mobilerun/react @mobilerun/sdk react react-dom
 ## Quick start
 
 1. Your server mints a short-lived stream token for one device with your API key
-   using `client.streamTokens.create` from `@mobilerun/sdk` 6.3.0+. Follow the [Partner guide](https://docs.mobilerun.ai/partners).
+   using `client.streamTokens.create` from `@mobilerun/sdk` 6.3.1+. Follow the [Partner guide](https://docs.mobilerun.ai/partners).
 2. Your app's `tokenProvider` asks your server for a stream token before each connection.
 3. The SDK opens the stream with that token, one token per connection, and reconnects with a fresh one.
 
-Use this Node backend helper with `@mobilerun/sdk` 6.3.0 or later. It reads
+Use this Node backend helper with `@mobilerun/sdk` 6.3.1 or later. It reads
 `MOBILERUN_API_KEY` on the server;
 see [Stream tokens](https://github.com/droidrun/mobilerun-react/blob/main/docs/stream-tokens.md) for route setup, metadata fetching and error handling.
 
@@ -107,15 +107,24 @@ export function DevicePanel({ deviceId, streamUrl }: { deviceId: string; streamU
 ```
 
 Never log or cache stream tokens. Your backend must authenticate callers and authorize the device.
-The [full example](https://github.com/droidrun/mobilerun-react/blob/main/docs/stream-tokens.md) also shows `useDeviceStream` and device token (legacy) compatibility.
+The [full example](https://github.com/droidrun/mobilerun-react/blob/main/docs/stream-tokens.md) also shows `useDeviceStream` for device metadata.
 
 `tokenProvider` runs before every connection attempt, the first one and each reconnect, and the SDK
 never reuses a token it returns. **Use it: stream tokens are single-use, so only a provider can reconnect.**
 
-The legacy `streamToken` prop (device token) is **deprecated** and an explicit exception to that rule: it is kept until the
-device token (legacy) is removed, and the SDK passes the same value again on every reconnect. A single-use stream token
-given this way is rejected on the second attempt, so the stream ends in the Retry state
-(`connection_refused`). The component logs one console warning per mount.
+### Migrating to 1.0.0
+
+The static `DeviceStream.streamToken` and `RemoteControl.token` props and the
+`useDeviceStream().streamToken` return field and `useWebRtcConnection`'s `token` option are removed.
+Migrate `useWebRtcConnection({ token })` to `useWebRtcConnection({ tokenProvider })`.
+Device metadata may still contain the old field until its API removal on **2027-01-31**; this library ignores it.
+
+Replace static props with `tokenProvider` as above. Keep using `useDeviceStream` for
+`streamUrl`, `state`, `device`, polling and `resume`. Your authenticated backend must authorize
+the device before minting. Its API key and creator role need `stream_key.create`, `device.stream`
+and `device.control`. Each provider call must mint a separate single-use key, including reconnects;
+never return a cached key. A missing provider on an active stream fails with `credentials_unavailable`.
+A disconnected placeholder without a URL still works without a provider.
 
 React to failures and white-label the texts:
 
@@ -203,7 +212,7 @@ Coding agents: [Mobilerun device stream skill](https://github.com/droidrun/mobil
 
 | Guide | Covers |
 | --- | --- |
-| [Stream tokens](https://github.com/droidrun/mobilerun-react/blob/main/docs/stream-tokens.md) | Server routes, device metadata, `tokenProvider`, retries and device tokens (legacy). |
+| [Stream tokens](https://github.com/droidrun/mobilerun-react/blob/main/docs/stream-tokens.md) | Server routes, device metadata, `tokenProvider`, retries and migration from static credentials. |
 | [Components and styling](https://github.com/droidrun/mobilerun-react/blob/main/docs/default-ui.md) | Components, prebuilt CSS, theme variables and dark mode. |
 | [Task approvals](https://github.com/droidrun/mobilerun-react/blob/main/docs/task-approvals.md) | Webhooks, backend decisions, cards, bottom sheets and labels. |
 

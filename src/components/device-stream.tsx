@@ -19,7 +19,6 @@ import { DeviceStopped } from './device-stopped';
 import { NAV_BAR_HEIGHT_PX, NavigationBar } from './navigation-bar';
 import { StreamStatusPill } from './stream-status-pill';
 import { StreamUnavailable } from './stream-unavailable';
-import { useStaticTokenWarning } from '../hooks/use-static-token-warning';
 import { useStreamReconnect } from '../hooks/use-stream-reconnect';
 
 // Until the first frame tells the real size, assume a tall phone.
@@ -55,15 +54,10 @@ export interface DeviceStreamProps {
    */
   hideNavigation?: boolean;
   /**
-   * @deprecated Device token (legacy). Use `tokenProvider` for a fresh stream token
-   * on every connection attempt. Logs one console warning per mount.
-   */
-  streamToken?: string;
-  /**
    * Called before every WebSocket attempt, the first connect and each reconnect, and returns
    * a fresh stream token minted by your backend (`POST /v1/identity/stream-keys`). A stream token is never
    * reused for a second connect. A throw, a rejection, an empty stream token or no answer within 10 s
-   * fails the attempt with reason `credentials_unavailable`. Wins over `streamToken`.
+   * fails the attempt with reason `credentials_unavailable`. A provider is required for an active stream.
    */
   tokenProvider?: () => Promise<string>;
   /**
@@ -114,7 +108,6 @@ export const DeviceStream = forwardRef<DeviceStreamHandle | RemoteControlHandle,
     onResume,
     hideNavigation = false,
     hideResumeButton = false,
-    streamToken,
     tokenProvider,
     onError,
     labels: labelOverrides,
@@ -180,12 +173,12 @@ export const DeviceStream = forwardRef<DeviceStreamHandle | RemoteControlHandle,
       return Promise.reject(new PublishError(failure));
     },
   }));
-  // The reconnect manager pins which URL/token the mounted stream uses:
-  // fresh credentials arriving mid-backoff must not restart the connection
+  // The reconnect manager pins which URL the mounted stream uses:
+  // a fresh URL arriving mid-backoff must not restart the connection
   // early (RemoteControl reconnects in place on a url prop change), so
   // RemoteControl below renders from `activeTarget`, never the raw props.
   const stopped = deviceState === 'stopped';
-  const target = useMemo(() => ({ url: streamUrl, token: streamToken }), [streamUrl, streamToken]);
+  const target = useMemo(() => ({ url: streamUrl }), [streamUrl]);
   const {
     streamKey,
     activeTarget,
@@ -200,7 +193,7 @@ export const DeviceStream = forwardRef<DeviceStreamHandle | RemoteControlHandle,
     onHeal: onStreamHealed,
     onError,
     target,
-    targetKey: `${streamUrl ?? ''}|${streamToken ?? ''}`,
+    targetKey: streamUrl ?? '',
     enabled: !!streamUrl && !stopped,
     watchdogFromSocket: true,
   });
@@ -260,8 +253,6 @@ export const DeviceStream = forwardRef<DeviceStreamHandle | RemoteControlHandle,
 
   const labels = resolveDeviceStreamLabels(labelOverrides);
 
-  useStaticTokenWarning(!!streamToken && !tokenProvider);
-
   const reconnectLabel = reconnectPillLabel(labels.disconnected, attempt, STREAM_RECONNECT_MAX_ATTEMPTS);
 
   const streamLive = connected && status === 'connected';
@@ -293,7 +284,6 @@ export const DeviceStream = forwardRef<DeviceStreamHandle | RemoteControlHandle,
             key={streamKey}
             onControlChannelChange={setControlOpen}
             url={activeTarget.url ?? streamUrl}
-            token={activeTarget.token}
             tokenProvider={tokenProvider}
             allowOffline={allowOffline}
             className="w-full h-full"

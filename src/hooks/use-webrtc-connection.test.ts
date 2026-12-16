@@ -12,7 +12,7 @@ for (const end of ['unmount', 'switch'] as const) {
   for (const boundary of ['open', 'config', 'offer', 'local'] as const) {
     test(`${end} cancels stale ${boundary} continuation`, async () => {
       const f = await fixture();
-      f.mount();
+      await f.mount();
       const ws = f.sockets[0];
       const lateOpen = ws.onopen!;
       if (boundary !== 'open') { ws.open(); await tick(); }
@@ -20,7 +20,7 @@ for (const end of ['unmount', 'switch'] as const) {
       if (boundary === 'offer' || boundary === 'local') await tick();
       const pc = f.peers[0];
       if (boundary === 'local') { pc.offer.resolve({ sdp: 'old' }); await tick(); }
-      if (end === 'unmount') f.unmount(); else f.mount('b');
+      if (end === 'unmount') f.unmount(); else await f.mount('b');
       if (boundary === 'open') lateOpen();
       if (boundary === 'offer') pc.offer.resolve({ sdp: 'old' });
       if (boundary === 'local') pc.local.resolve();
@@ -39,7 +39,7 @@ for (const end of ['unmount', 'switch'] as const) {
 
 test('stop removes a pending configuration listener and both startup deadlines', async () => {
   const f = await fixture();
-  f.mount();
+  await f.mount();
   const openDeadline = [...f.timers.values()][0];
   f.sockets[0].open(); await tick();
   expect([...f.timers.values()]).not.toContain(openDeadline);
@@ -64,7 +64,7 @@ test('stale channel, peer, socket callbacks and queued frame requests are silent
   const queued = [...f.timers.values()];
   const callbacks = [ws.onclose!, ws.onerror!, pc.onconnectionstatechange!, pc.oniceconnectionstatechange,
     ...pc.channels.flatMap(c => [c.onopen, c.onclose, c.onerror])];
-  f.mount('b'); f.sockets[1].open(); await tick();
+  await f.mount('b'); f.sockets[1].open(); await tick();
   const counts = [f.stateWrites.length, f.states.length, f.bindings.length];
   const sends = f.sockets.map(s => s.sent.length);
   callbacks.forEach(fn => fn());
@@ -88,7 +88,7 @@ for (const boundary of ['offer', 'local', 'reject'] as const) {
     pc.offer = deferred(); pc.local = deferred();
     const restart = ws.onmessage!(event({ type: 'rtcConfiguration', rtcConfiguration: { iceServers: [] } }));
     if (boundary === 'local') { pc.offer.resolve({ sdp: 'restart' }); await tick(); }
-    f.mount('b');
+    await f.mount('b');
     if (boundary === 'reject') pc.offer.reject(new Error('closed'));
     else if (boundary === 'offer') pc.offer.resolve({ sdp: 'restart' });
     else pc.local.resolve();
@@ -107,7 +107,7 @@ test('late answer and buffered ICE completion preserve the replacement candidate
   const oldAnswer = oldWs.onmessage!(event({ type: 'answer', sdp: 'old' }));
   oldPc.remote.resolve(); await tick();
   expect(oldPc.iceCalls).toBe(1);
-  f.mount('b'); f.sockets[1].open(); await tick(); f.sockets[1].config(); await tick();
+  await f.mount('b'); f.sockets[1].open(); await tick(); f.sockets[1].config(); await tick();
   const ws = f.sockets[1], pc = f.peers[1];
   await ws.onmessage!(event({ type: 'candidate', candidate: 'new' }));
   oldPc.ice.resolve(); await oldAnswer;
@@ -119,7 +119,7 @@ test('late answer and buffered ICE completion preserve the replacement candidate
 });
 
 test('current control channel sends frame requests and open URL on its own socket', async () => {
-  const f = await fixture(); f.mount('a', 'https%3A%2F%2Fexample.invalid');
+  const f = await fixture(); await f.mount('a', 'https%3A%2F%2Fexample.invalid');
   f.sockets[0].open(); await tick(); f.sockets[0].config(); await tick();
   f.peers[0].channels[0].onopen(); f.fireTimers();
   expect(f.sockets[0].sent.filter(m => m.type === 'requestFrame')).toHaveLength(12);
@@ -128,7 +128,7 @@ test('current control channel sends frame requests and open URL on its own socke
 });
 
 test('stop between socket resolution and its continuation prevents a configuration request', async () => {
-  const f = await fixture(); f.mount();
+  const f = await fixture(); await f.mount();
   f.sockets[0].open();
   f.unmount();
   await tick();
@@ -140,7 +140,7 @@ test('stop between socket resolution and its continuation prevents a configurati
 test('late remote description cannot mark the replacement ready for ICE', async () => {
   const f = await fixture(); await f.negotiate();
   const oldAnswer = f.sockets[0].onmessage!(event({ type: 'answer', sdp: 'old' }));
-  f.mount('b'); f.sockets[1].open(); await tick(); f.sockets[1].config(); await tick();
+  await f.mount('b'); f.sockets[1].open(); await tick(); f.sockets[1].config(); await tick();
   f.peers[0].remote.resolve(); await oldAnswer;
   await f.sockets[1].onmessage!(event({ type: 'candidate', candidate: 'new' }));
   expect(f.peers[1].iceCalls).toBe(0);
@@ -149,7 +149,7 @@ test('late remote description cannot mark the replacement ready for ICE', async 
 
 for (const phase of ['open', 'config'] as const) {
   test(`current ${phase} timeout reports failure and clears startup resources`, async () => {
-    const f = await fixture(); f.mount();
+    const f = await fixture(); await f.mount();
     if (phase === 'config') { f.sockets[0].open(); await tick(); }
     f.fireTimers(); await tick();
     expect(f.failures).toEqual([true]);
@@ -166,7 +166,7 @@ test('a queued ICE grace recheck cannot change replacement state', async () => {
   const restart = f.sockets[0].onmessage!(event({ type: 'rtcConfiguration', rtcConfiguration: { iceServers: [] } }));
   pc.connectionState = 'connecting'; pc.onconnectionstatechange!();
   const queued = [...f.timers.values()];
-  f.mount('b');
+  await f.mount('b');
   const count = f.stateWrites.length;
   queued.forEach(fn => fn());
   expect(f.stateWrites.length).toBe(count);
@@ -181,7 +181,7 @@ test('provider per socket awaits a fresh stream token for first connect and retr
   const keys = [first, second];
   let calls = 0;
   const tokenProvider = () => keys[calls++].promise;
-  f.mount('a', undefined, { token: 'legacy-static', tokenProvider });
+  await f.mount('a', undefined, { tokenProvider });
   await tick();
   expect(calls).toBe(1);
   expect(f.sockets).toEqual([]);
@@ -191,7 +191,7 @@ test('provider per socket awaits a fresh stream token for first connect and retr
   f.sockets[0].close(1006);
   await tick();
   expect(f.failures).toEqual([true]);
-  f.mount('a', undefined, { tokenProvider });
+  await f.mount('a', undefined, { tokenProvider });
   await tick();
   expect(calls).toBe(2);
   expect(f.sockets).toHaveLength(1);
@@ -207,7 +207,7 @@ test.each([
   ['whitespace', async (): Promise<string> => '  '],
 ] as const)('mint failure %s never falls back', async (_failure, tokenProvider) => {
   const f = await fixture();
-  f.mount('a', undefined, { token: 'legacy-static', tokenProvider });
+  await f.mount('a', undefined, { tokenProvider });
   await tick();
   expect(f.failures).toEqual([true]);
   expect(f.sockets).toEqual([]);
@@ -220,7 +220,7 @@ test.each([
 test('stale mint after unmount has no socket, failure or state write', async () => {
   const f = await fixture();
   const mint = deferred<string>();
-  f.mount('a', undefined, { tokenProvider: () => mint.promise });
+  await f.mount('a', undefined, { tokenProvider: () => mint.promise });
   f.unmount();
   const writes = f.stateWrites.length;
   mint.resolve('abandoned');
@@ -233,7 +233,7 @@ test('stale mint after unmount has no socket, failure or state write', async () 
 test('stale mint after device switch cannot replace the current socket', async () => {
   const f = await fixture();
   const mint = deferred<string>();
-  f.mount('a', undefined, { tokenProvider: () => mint.promise });
+  await f.mount('a', undefined, { tokenProvider: () => mint.promise });
   f.render('b', undefined, { tokenProvider: async () => 'device-b' });
   await tick();
   const writes = f.stateWrites.length;
@@ -248,8 +248,8 @@ test('stale mint after device switch cannot replace the current socket', async (
 test('effect restart ignores a late rejected mint', async () => {
   const f = await fixture();
   const mint = deferred<string>();
-  f.mount('a', undefined, { tokenProvider: () => mint.promise });
-  f.mount('a', undefined, { tokenProvider: async () => 'restarted' });
+  await f.mount('a', undefined, { tokenProvider: () => mint.promise });
+  await f.mount('a', undefined, { tokenProvider: async () => 'restarted' });
   await tick();
   const writes = f.stateWrites.length;
   mint.reject(new Error('stale refusal'));
@@ -260,13 +260,12 @@ test('effect restart ignores a late rejected mint', async () => {
   f.unmount();
 });
 
-test.each(['static', 'provider'] as const)(
-  '%s close 1001 tears down connected media before retry', async (mode) => {
+test('provider close 1001 tears down connected media before retry', async () => {
   const f = await fixture();
   let calls = 0;
   const tokenProvider = async () => `key-${++calls}`;
-  const credentials = mode === 'provider' ? { tokenProvider } : { token: 'legacy-static' };
-  f.mount('a', undefined, credentials);
+  const credentials = { tokenProvider };
+  await f.mount('a', undefined, credentials);
   await tick();
   f.sockets[0].open();
   await tick();
@@ -291,21 +290,19 @@ test.each(['static', 'provider'] as const)(
   expect(f.states.at(-1)).toBe(false);
   expect(f.failures).toEqual([true]);
   expect(f.bindings.at(-1)).toBeNull();
-  f.mount('a', undefined, credentials);
+  await f.mount('a', undefined, credentials);
   await tick();
-  expect(calls).toBe(mode === 'provider' ? 2 : 0);
-  const expectedToken = mode === 'provider' ? 'key-2' : 'legacy-static';
-  expect(f.sockets[1].url).toBe(`wss://example.invalid/a?token=${expectedToken}`);
+  expect(calls).toBe(2);
+  expect(f.sockets[1].url).toBe('wss://example.invalid/a?token=key-2');
   f.unmount();
 });
 
-test.each(['static', 'provider'] as const)(
-  '%s close 1006 keeps connected media until retry', async (mode) => {
+test('provider close 1006 keeps connected media until retry', async () => {
   const f = await fixture();
   let calls = 0;
   const tokenProvider = async () => `key-${++calls}`;
-  const credentials = mode === 'provider' ? { tokenProvider } : { token: 'legacy-static' };
-  f.mount('a', undefined, credentials);
+  const credentials = { tokenProvider };
+  await f.mount('a', undefined, credentials);
   await tick();
   f.sockets[0].open();
   await tick();
@@ -324,17 +321,16 @@ test.each(['static', 'provider'] as const)(
   expect(f.video.current.srcObject).toBe(media);
   expect(f.failures).toEqual([]);
   expect(f.states).toEqual([true]);
-  f.mount('a', undefined, credentials);
+  await f.mount('a', undefined, credentials);
   await tick();
-  expect(calls).toBe(mode === 'provider' ? 2 : 0);
-  const expectedToken = mode === 'provider' ? 'key-2' : 'legacy-static';
-  expect(f.sockets[1].url).toBe(`wss://example.invalid/a?token=${expectedToken}`);
+  expect(calls).toBe(2);
+  expect(f.sockets[1].url).toBe('wss://example.invalid/a?token=key-2');
   f.unmount();
 });
 
 test('provider peer failure reports disconnected once before teardown', async () => {
   const f = await fixture();
-  f.mount('a', undefined, { tokenProvider: async () => 'key' });
+  await f.mount('a', undefined, { tokenProvider: async () => 'key' });
   await tick();
   f.sockets[0].open();
   await tick();
@@ -357,7 +353,7 @@ test('provider timeout fails at ten seconds and ignores a late key', async () =>
   const clock = new FakeSchedule();
   const f = await fixture(clock);
   const mint = deferred<string>();
-  f.mount('a', undefined, { token: 'legacy-static', tokenProvider: () => mint.promise });
+  await f.mount('a', undefined, { tokenProvider: () => mint.promise });
   clock.advance(9_999);
   await tick();
   expect(f.failures).toEqual([]);
@@ -384,7 +380,7 @@ test('provider phase leaves the full connect watchdog after socket allocation', 
     schedule: clock,
   });
   controller.attemptMounted(false);
-  f.mount('a', undefined, {
+  await f.mount('a', undefined, {
     tokenProvider: () => mint.promise,
     onConnectionAttemptStarted: () => controller.attemptMounted(),
   });
@@ -414,7 +410,7 @@ test.each([
 ])('provider rejects insecure URL %s before minting', async (url) => {
   const f = await fixture();
   const tokenProvider = mock(async () => 'key');
-  f.mount('a', undefined, { url, tokenProvider });
+  await f.mount('a', undefined, { url, tokenProvider });
   await tick();
   expect(f.failures).toEqual([true]);
   expect(tokenProvider).not.toHaveBeenCalled();
@@ -429,7 +425,7 @@ test.each([
 ])('provider allows loopback URL %s', async (url) => {
   const f = await fixture();
   const tokenProvider = mock(async () => 'key');
-  f.mount('a', undefined, { url, tokenProvider });
+  await f.mount('a', undefined, { url, tokenProvider });
   await tick();
   expect(tokenProvider).toHaveBeenCalledTimes(1);
   expect(f.sockets.map(ws => ws.url)).toEqual([`${url}?token=key`]);
@@ -457,9 +453,9 @@ test('device switch during backoff cannot open the old URL with the new provider
   const f = await fixture();
   const clock = new FakeSchedule();
   let tokenProvider = async () => 'key-a';
-  const connect = () => {
+  const connect = async () => {
     if (!target.streamUrl) return;
-    f.mount('selected', undefined, { url: target.streamUrl, tokenProvider });
+    await f.mount('selected', undefined, { url: target.streamUrl, tokenProvider });
   };
   const controller = createStreamReconnectController({
     onRemount: connect,
@@ -501,7 +497,7 @@ test('provider ICE refresh reuses the existing socket without minting', async ()
     calls++;
     return 'one-key';
   };
-  f.mount('a', undefined, { tokenProvider });
+  await f.mount('a', undefined, { tokenProvider });
   await tick();
   f.sockets[0].open();
   await tick();
@@ -523,7 +519,7 @@ test('provider ICE refresh reuses the existing socket without minting', async ()
 test('provider startup keeps visibility and keepalive bound to the eventual socket', async () => {
   const f = await fixture();
   const mint = deferred<string>();
-  f.mount('a', undefined, { tokenProvider: () => mint.promise });
+  await f.mount('a', undefined, { tokenProvider: () => mint.promise });
   await tick();
   f.document.hidden = true;
   f.visibilityChange();
@@ -543,20 +539,17 @@ test('provider startup keeps visibility and keepalive bound to the eventual sock
   f.unmount();
 });
 
-test('legacy token compatibility keeps synchronous startup and media after signaling close', async () => {
+test.each([
+  ['new', {}],
+  ['old', { token: 'legacy-static' }],
+  ['insecure', { url: 'ws://stream.example.invalid/a' }],
+] as const)('%s active stream without a provider fails before dialing', async (_shape, historical) => {
   const f = await fixture();
-  f.mount('a', undefined, { token: 'legacy-static' });
-  expect(f.sockets[0].url).toBe('wss://example.invalid/a?token=legacy-static');
-  f.sockets[0].open();
+  await f.mount('a', undefined, { ...historical, tokenProvider: undefined });
+  f.fireTimers();
   await tick();
-  f.sockets[0].config();
-  await tick();
-  f.peers[0].connectionState = 'connected';
-  f.peers[0].onconnectionstatechange!();
-  f.sockets[0].close(1006);
-  await tick();
-  expect(f.peers[0].closed).toBe(false);
-  expect(f.failures).toEqual([]);
+  expect(f.sockets).toEqual([]);
+  expect(f.failureInfos).toEqual([{ reason: 'credentials_unavailable', message: 'Stream token provider failed' }]);
   f.unmount();
 });
 
@@ -568,7 +561,7 @@ test.each([
   ['empty', async (): Promise<string> => ''],
 ] as const)('provider %s reports credentials_unavailable', async (_name, tokenProvider) => {
   const f = await fixture();
-  f.mount('a', undefined, { tokenProvider });
+  await f.mount('a', undefined, { tokenProvider });
   await tick();
   expect(reasons(f)).toEqual(['credentials_unavailable']);
   f.unmount();
@@ -577,7 +570,7 @@ test.each([
 test('provider timeout reports credentials_unavailable', async () => {
   const clock = new FakeSchedule();
   const f = await fixture(clock);
-  f.mount('a', undefined, { tokenProvider: () => deferred<string>().promise });
+  await f.mount('a', undefined, { tokenProvider: () => deferred<string>().promise });
   clock.advance(10_000);
   await tick();
   expect(reasons(f)).toEqual(['credentials_unavailable']);
@@ -585,22 +578,20 @@ test('provider timeout reports credentials_unavailable', async () => {
   f.unmount();
 });
 
-test('a socket that closes before open reports connection_refused, with or without a provider', async () => {
-  for (const credentials of [{ tokenProvider: async () => 'key' }, { token: 'legacy' }]) {
-    const f = await fixture();
-    f.mount('a', undefined, credentials);
-    await tick();
-    f.sockets[0].close(1006);
-    await tick();
-    expect(reasons(f)).toEqual(['connection_refused']);
-    f.unmount();
-  }
+test('a socket that closes before open reports connection_refused', async () => {
+  const f = await fixture();
+  await f.mount('a', undefined, { tokenProvider: async () => 'key' });
+  await tick();
+  f.sockets[0].close(1006);
+  await tick();
+  expect(reasons(f)).toEqual(['connection_refused']);
+  f.unmount();
 });
 
 test('a socket that never opens is unknown, not a refusal', async () => {
   const clock = new FakeSchedule();
   const f = await fixture(clock);
-  f.mount('a', undefined, { token: 'legacy' });
+  await f.mount('a', undefined, { tokenProvider: async () => 'key' });
   await tick();
   clock.advance(15_000);
   await tick();
@@ -613,7 +604,7 @@ test.each([
   ['abnormal close', 1006],
 ] as const)('an open socket dropped by %s reports disconnected', async (_name, code) => {
   const f = await fixture();
-  f.mount('a', undefined, { tokenProvider: async () => 'key' });
+  await f.mount('a', undefined, { tokenProvider: async () => 'key' });
   await tick();
   f.sockets[0].open();
   await tick();
@@ -627,7 +618,7 @@ test.each([
 test('peer failure is disconnected after it connected and unknown before', async () => {
   for (const [connectFirst, expected] of [[true, 'disconnected'], [false, 'unknown']] as const) {
     const f = await fixture();
-    f.mount('a', undefined, { tokenProvider: async () => 'key' });
+    await f.mount('a', undefined, { tokenProvider: async () => 'key' });
     await tick();
     f.sockets[0].open();
     await tick();
@@ -651,7 +642,7 @@ test('every connect attempt calls the provider again and never reuses a key', as
   let minted = 0;
   const tokenProvider = async () => `key-${++minted}`;
   for (let attempt = 1; attempt <= 3; attempt++) {
-    f.mount('a', undefined, { tokenProvider });
+    await f.mount('a', undefined, { tokenProvider });
     await tick();
     f.sockets[attempt - 1].close(1006);
     await tick();
@@ -694,7 +685,7 @@ test.each([
   ['a thrown string', async () => { throw 'token=' + MARKER; }],
 ] as const)('provider rejecting with %s never leaks its text', async (_name, tokenProvider) => {
   const f = await fixture();
-  f.mount('a', undefined, { tokenProvider });
+  await f.mount('a', undefined, { tokenProvider });
   await tick();
   expect(reasons(f)).toEqual(['credentials_unavailable']);
   expect(f.failureInfos[0].message).toBe('Stream token provider failed');
@@ -702,13 +693,10 @@ test.each([
   f.unmount();
 });
 
-test.each([
-  ['provider', { tokenProvider: async () => MARKER }],
-  ['static token', { token: MARKER }],
-] as const)('a socket constructor error carrying the token URL never leaks it (%s)', async (_name, credentials) => {
+test('a socket constructor error carrying the token URL never leaks it', async () => {
   const f = await fixture();
   f.hooks.onConstruct = (url) => { throw new Error('cannot open ' + url); };
-  f.mount('a', undefined, credentials);
+  await f.mount('a', undefined, { tokenProvider: async () => MARKER });
   await tick();
   expect(reasons(f)).toEqual(['unknown']);
   expect(f.failureInfos[0].message).toBe('Stream connection attempt failed');
@@ -716,14 +704,14 @@ test.each([
   f.unmount();
 });
 
-test.each([false, true])('offline start gates provider and socket (provider=%s)', async (withProvider) => {
+test('offline start gates provider and socket', async () => {
   const f = await fixture();
   const provider = mock(async () => 'fresh');
   f.networkChange(false);
-  f.mount('a', undefined, withProvider ? { tokenProvider: provider } : { token: 'legacy' });
+  await f.mount('a', undefined, { tokenProvider: provider });
   f.visibilityChange();
   f.fireTimers();
-  f.render('b', undefined, withProvider ? { tokenProvider: provider } : { token: 'legacy' });
+  f.render('b', undefined, { tokenProvider: provider });
   await tick();
   expect(provider).not.toHaveBeenCalled();
   expect(f.sockets).toEqual([]);
@@ -736,7 +724,7 @@ test.each(['resolve', 'reject'] as const)('offline cancels provider wait and ign
   const clock = new FakeSchedule();
   const f = await fixture(clock);
   const pending = deferred<string>();
-  f.mount('a', undefined, { tokenProvider: () => pending.promise });
+  await f.mount('a', undefined, { tokenProvider: () => pending.promise });
   f.networkChange(false);
   await tick();
   expect(clock.pendingCount).toBe(0);
@@ -756,7 +744,7 @@ test.each(['resolve', 'reject'] as const)('offline cancels provider wait and ign
 test('availability is rechecked before socket allocation without an offline event', async () => {
   const f = await fixture();
   const pending = deferred<string>();
-  f.mount('a', undefined, { tokenProvider: () => pending.promise });
+  await f.mount('a', undefined, { tokenProvider: () => pending.promise });
   f.navigator.onLine = false;
   pending.resolve('unused');
   await tick();
@@ -768,7 +756,7 @@ test('availability is rechecked before socket allocation without an offline even
 test('offline cancels a socket handshake without reporting a failure', async () => {
   const clock = new FakeSchedule();
   const f = await fixture(clock);
-  f.mount();
+  await f.mount();
   f.networkChange(false);
   clock.advance(45_001);
   await tick();
@@ -851,7 +839,7 @@ test('an explicit offline Retry ignores offline notifications while awaiting its
   const pending = deferred<string>();
   const provider = mock(() => pending.promise);
   f.networkChange(false);
-  f.mount('a', undefined, { tokenProvider: provider, allowOffline: true });
+  await f.mount('a', undefined, { tokenProvider: provider, allowOffline: true });
   f.networkChange(false);
   pending.resolve('fresh');
   await tick();
@@ -865,7 +853,7 @@ test('publish stops on signaling loss even while downstream stays connected; ICE
   const f = await fixture();
   const publishCapabilities = { microphoneInjection: true, cameraInjection: true, mediaInjectionTransport: 'direct' };
   const changes: unknown[] = [];
-  const result = f.mount('publish', undefined, { publishCapabilities, onPublishStateChange: state => changes.push(state) });
+  const result = await f.mount('publish', undefined, { publishCapabilities, onPublishStateChange: state => changes.push(state) });
   f.sockets[0].open();
   await tick();
   f.sockets[0].config();
@@ -937,7 +925,7 @@ test.each(['target', 'capabilities'] as const)('%s replacement terminates publis
   const states: unknown[] = [];
   const publishCapabilities = { microphoneInjection: true, cameraInjection: true, mediaInjectionTransport: 'direct' };
   const credentials = { publishCapabilities, onPublishError: (error: unknown) => errors.push(error), onPublishStateChange: (state: unknown) => states.push(state) };
-  const result = f.mount('old', undefined, credentials);
+  const result = await f.mount('old', undefined, credentials);
   f.sockets[0].open();
   await tick();
   f.sockets[0].config();

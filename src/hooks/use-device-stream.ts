@@ -63,8 +63,6 @@ export interface UseDeviceStreamDeviceOptions extends UseDeviceStreamBase {
 export interface UseDeviceStreamResult {
   /** WebRTC signaling URL — feed straight into `<DeviceStream streamUrl />`. */
   streamUrl?: string;
-  /** @deprecated Device token (legacy). Obtain a fresh stream token from your backend with `<DeviceStream tokenProvider />`. */
-  streamToken?: string;
   /** The device's lifecycle state (`ready`, `assigned`, ...). */
   state?: string;
   /** The full device object from the SDK, if loaded. */
@@ -230,7 +228,6 @@ export function useDeviceStream({
 
   return {
     streamUrl: device?.streamUrl || undefined,
-    streamToken: device?.streamToken || undefined,
     state: device?.state,
     device,
     isLoading,
