@@ -98,7 +98,12 @@ import { DeviceStream } from '@mobilerun/react';
 import '@mobilerun/react/styles.css';
 export function DevicePanel({ deviceId, streamUrl }: { deviceId: string; streamUrl: string }) {
   const tokenProvider = async () => {
-    const res = await fetch(`/api/v1/devices/${encodeURIComponent(deviceId)}/stream-key`, { method: 'POST', cache: 'no-store' });
+    const res = await fetch(`/api/v1/devices/${encodeURIComponent(deviceId)}/stream-key`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+      cache: 'no-store',
+    });
     if (!res.ok) throw new Error('Stream token request failed');
     return (await res.json()).key;
   };

@@ -86,6 +86,8 @@ export function DevicePanel({ deviceId }: { deviceId: string }) {
   const getFreshStreamToken = useCallback(async () => {
     const response = await fetch(`/api/v1/devices/${encodeURIComponent(deviceId)}/stream-key`, {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
       cache: 'no-store',
     });
     if (!response.ok) throw new Error('Stream token request failed');

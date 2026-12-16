@@ -13,7 +13,8 @@
 //
 //   • Serves the example UI (Bun bundles index.html + main.tsx).
 //   • GET /api/v1/devices/:deviceId returns id/state/streamUrl only.
-//   • POST /api/v1/devices/:deviceId/stream-key mints one single-use stream token per attempt.
+//   • POST /api/v1/devices/:deviceId/stream-key mints one single-use stream token per attempt;
+//     requires a same-origin Origin header and a JSON body.
 //   • POST /api/v1/devices/:deviceId/resume wakes a stopped device, and GET
 //     /api/v1/devices/:deviceId/wait is the read-only readiness wait the SDK's Device.resume() follows
 //     it with (what <DeviceStream onResume={resume} /> calls).
@@ -90,6 +91,10 @@ export function createExampleApp(sdk: MobilerunSDK | null) {
 
   app.post('/api/v1/devices/:deviceId/stream-key', async (c) => {
     c.header('Cache-Control', 'no-store');
+    if (!c.req.header('Origin')) return c.json({ error: 'forbidden' }, 403);
+    if (!c.req.header('Content-Type')?.startsWith('application/json')) {
+      return c.json({ error: 'invalid_request' }, 400);
+    }
     const deviceId = c.req.param('deviceId');
     if (!ID_PATTERN.test(deviceId)) return c.json({ error: 'invalid_id' }, 400);
     if (!sdk) {
