@@ -208,6 +208,8 @@ function SdkStream({
   const getFreshStreamToken = useCallback(async () => {
     const res = await fetch(`/api/v1/devices/${encodeURIComponent(deviceId)}/stream-key`, {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
       cache: 'no-store',
     });
     if (!res.ok) throw await readError(res);

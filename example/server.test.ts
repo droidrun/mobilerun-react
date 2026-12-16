@@ -55,7 +55,7 @@ test('stream key helper POST mints once and returns only the flat no-store DTO',
   }, 201);
   const response = await f.app.request(`/api/v1/devices/${deviceId}/stream-key`, {
     method: 'POST',
-    headers: { Host: 'localhost:3000', 'Content-Type': 'application/json' },
+    headers: { Host: 'localhost:3000', Origin: 'http://localhost:3000', 'Content-Type': 'application/json' },
     body: JSON.stringify({ deviceId: 'ignored-device', ttlSeconds: 300, owner: 'ignored' }),
   });
   expect(response.status).toBe(201);
@@ -81,7 +81,7 @@ test.each([403, 503])('stream key helper propagates refusal %i without retry or 
   try {
     response = await f.app.request(`/api/v1/devices/${deviceId}/stream-key`, {
       method: 'POST',
-      headers: { Host: 'localhost:3000' },
+      headers: { Host: 'localhost:3000', Origin: 'http://localhost:3000', 'Content-Type': 'application/json' },
     });
     expect(log.mock.calls).toEqual([['stream_key_mint_failed', status]]);
   } finally {
@@ -97,7 +97,7 @@ test('stream key helper rejects an invalid device id before calling upstream', a
   const f = upstream({ key: 'unused' }, 201);
   const response = await f.app.request('/api/v1/devices/invalid.id/stream-key', {
     method: 'POST',
-    headers: { Host: 'localhost:3000' },
+    headers: { Host: 'localhost:3000', Origin: 'http://localhost:3000', 'Content-Type': 'application/json' },
   });
   expect(response.status).toBe(400);
   expect(response.headers.get('Cache-Control')).toBe('no-store');
@@ -109,7 +109,7 @@ test('stream key helper rejects a foreign Host before calling upstream', async (
   const f = upstream({ key: 'unused' }, 201);
   const response = await f.app.request(`/api/v1/devices/${deviceId}/stream-key`, {
     method: 'POST',
-    headers: { Host: 'attacker.example:3000' },
+    headers: { Host: 'attacker.example:3000', Origin: 'http://attacker.example:3000', 'Content-Type': 'application/json' },
   });
   expect(response.status).toBe(403);
   expect(response.headers.get('Cache-Control')).toBe('no-store');
@@ -121,7 +121,7 @@ test('stream key helper rejects a foreign Origin before calling upstream', async
   const f = upstream({ key: 'unused' }, 201);
   const response = await f.app.request(`/api/v1/devices/${deviceId}/stream-key`, {
     method: 'POST',
-    headers: { Host: 'localhost:3000', Origin: 'http://attacker.example:3000' },
+    headers: { Host: 'localhost:3000', Origin: 'http://attacker.example:3000', 'Content-Type': 'application/json' },
   });
   expect(response.status).toBe(403);
   expect(response.headers.get('Cache-Control')).toBe('no-store');
@@ -137,7 +137,7 @@ test.each([
   const f = upstream({ key: 'single-use-key', keyId: 'key-id', expiresAt: '2026-11-18T12:02:00.000Z' }, 201);
   const response = await f.app.request(`/api/v1/devices/${deviceId}/stream-key`, {
     method: 'POST',
-    headers: { Host: host, Origin: origin },
+    headers: { Host: host, Origin: origin, 'Content-Type': 'application/json' },
   });
   expect(response.status).toBe(201);
   expect(response.headers.get('Cache-Control')).toBe('no-store');
@@ -145,6 +145,22 @@ test.each([
     key: 'single-use-key', keyId: 'key-id', expiresAt: '2026-11-18T12:02:00.000Z',
   });
   expect(f.requests).toHaveLength(1);
+});
+
+test.each([
+  ['missing Origin', { Host: 'localhost:3000', 'Content-Type': 'application/json' }, 403, 'forbidden'],
+  ['text/plain', { Host: 'localhost:3000', Origin: 'http://localhost:3000', 'Content-Type': 'text/plain' }, 400, 'invalid_request'],
+  ['missing Content-Type', { Host: 'localhost:3000', Origin: 'http://localhost:3000' }, 400, 'invalid_request'],
+] as const)('stream key helper rejects %s before calling upstream', async (_name, headers, status, error) => {
+  const f = upstream({ key: 'unused' }, 201);
+  const response = await f.app.request(`/api/v1/devices/${deviceId}/stream-key`, {
+    method: 'POST',
+    headers,
+  });
+  expect(response.status).toBe(status);
+  expect(response.headers.get('Cache-Control')).toBe('no-store');
+  expect(await response.json()).toEqual({ error });
+  expect(f.requests).toEqual([]);
 });
 
 test('webhook validation is unaffected by foreign Host and Origin headers', async () => {

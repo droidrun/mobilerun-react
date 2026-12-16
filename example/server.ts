@@ -90,6 +90,12 @@ export function createExampleApp(sdk: MobilerunSDK | null) {
 
   app.post('/api/v1/devices/:deviceId/stream-key', async (c) => {
     c.header('Cache-Control', 'no-store');
+    if (c.req.header('Origin') !== `http://${c.req.header('Host')}`) {
+      return c.json({ error: 'forbidden' }, 403);
+    }
+    if (!c.req.header('Content-Type')?.startsWith('application/json')) {
+      return c.json({ error: 'invalid_request' }, 400);
+    }
     const deviceId = c.req.param('deviceId');
     if (!ID_PATTERN.test(deviceId)) return c.json({ error: 'invalid_id' }, 400);
     if (!sdk) {
