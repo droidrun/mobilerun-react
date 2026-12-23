@@ -170,15 +170,15 @@ function ApprovalCard({
   let approve = t.approve;
   let deny = t.deny;
   if (userAction) {
-    deny = t.userActionDeny ?? DEFAULT_LABELS.userActionDeny;
+    deny = t.userActionDeny;
     if (userAction.reason === 'captcha') {
-      title = t.captchaTitle ?? DEFAULT_LABELS.captchaTitle;
-      instruction = t.captchaInstruction ?? DEFAULT_LABELS.captchaInstruction;
-      approve = t.captchaApprove ?? DEFAULT_LABELS.captchaApprove;
+      title = t.captchaTitle;
+      instruction = t.captchaInstruction;
+      approve = t.captchaApprove;
     } else {
-      title = t.userActionTitle ?? DEFAULT_LABELS.userActionTitle;
+      title = t.userActionTitle;
       instruction = userAction.label;
-      approve = t.userActionApprove ?? DEFAULT_LABELS.userActionApprove;
+      approve = t.userActionApprove;
     }
   }
 

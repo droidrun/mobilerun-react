@@ -91,6 +91,7 @@ type TestElement = {
   props: {
     children?: unknown;
     onClick?: () => void;
+    'data-mobile-view'?: string;
   };
 };
 
@@ -124,5 +125,37 @@ test('CAPTCHA buttons forward the approve and deny decisions', async () => {
   button(tree, 'Solved, continue')();
   button(tree, 'Cancel task')();
   expect(onDecide.mock.calls).toEqual([['approve'], ['deny']]);
+  runner.unmount();
+});
+
+test('a late device opens its view and refreshing the approval preserves the selected view', async () => {
+  const runner = await runHook<{ TaskApproval: typeof TaskApproval }>(
+    import.meta.dir + '/task-approval.tsx',
+    {},
+    { stubs: { './ui/button': 'export const Button = () => null;' } },
+  );
+  const onDecide = () => {};
+  const device = <div>Live phone</div>;
+  function renderCard(approval: PendingApproval, device?: TaskApprovalProps['device']) {
+    const card = runner.module.exports.TaskApproval({ approval, device, onDecide })!;
+    const component = card.type as (props: typeof card.props) => TestElement;
+    runner.beginRender();
+    const tree = component(card.props);
+    runner.flushEffects();
+    return tree;
+  }
+  function mobileView(tree: TestElement) {
+    return findElement(tree, node => 'data-mobile-view' in node.props)?.props['data-mobile-view'];
+  }
+
+  expect(mobileView(renderCard(captcha))).toBeUndefined();
+  renderCard(captcha, device);
+  const deviceView = renderCard(captcha, device);
+  expect(mobileView(deviceView)).toBe('device');
+
+  button(deviceView, 'Details')();
+  const refreshed = { ...captcha };
+  renderCard(refreshed, device);
+  expect(mobileView(renderCard(refreshed, device))).toBe('details');
   runner.unmount();
 });
