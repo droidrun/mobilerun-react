@@ -2,7 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { describe, expect, test } from 'bun:test';
-import { formatRemaining, parsePaymentCardDetails, remainingMs } from './task-approval';
+import {
+  formatRemaining,
+  parsePaymentCardDetails,
+  parseUserActionDetails,
+  remainingMs,
+} from './task-approval';
 
 describe('parsePaymentCardDetails', () => {
   test('accepts label, package and host', () => {
@@ -28,6 +33,36 @@ describe('parsePaymentCardDetails', () => {
     });
     expect(parsePaymentCardDetails(null)).toBeUndefined();
     expect(parsePaymentCardDetails('card')).toBeUndefined();
+  });
+});
+
+describe('parseUserActionDetails', () => {
+  test('reads the reason, label and optional app', () => {
+    const details = { reason: 'captcha', label: 'Solve it', targetPackage: 'com.shop' };
+    expect(parseUserActionDetails(details)).toEqual({
+      reason: 'captcha',
+      label: 'Solve it',
+      targetPackage: 'com.shop',
+    });
+    expect(parseUserActionDetails({ reason: 'verification', label: 'Confirm it' })).toEqual({
+      reason: 'verification',
+      label: 'Confirm it',
+    });
+    expect(parseUserActionDetails({ reason: 'captcha', label: 'Solve it', targetPackage: 7 })).toEqual({
+      reason: 'captcha',
+      label: 'Solve it',
+    });
+  });
+
+  test.each([
+    ['not an object', 'captcha'],
+    ['null', null],
+    ['missing reason', { label: 'Solve it' }],
+    ['non-string reason', { reason: 7, label: 'Solve it' }],
+    ['missing label', { reason: 'captcha' }],
+    ['non-string label', { reason: 'captcha', label: 7 }],
+  ])('rejects invalid details (%s)', (_name, details) => {
+    expect(parseUserActionDetails(details)).toBeUndefined();
   });
 });
 

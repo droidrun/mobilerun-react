@@ -128,7 +128,26 @@ export function Approval({ taskId }: { taskId: string }) {
 }
 ```
 
-`<TaskApproval />` renders an inline card (wrap it in your own dialog if you want one) and nothing when `approval` is `null`. When you pass `device`, the card shows it next to the details from `md` up; below `md` a Details/Device switch toggles between the two while the device stays mounted, so a live stream never reconnects. The device slot has a fixed height and clips overflow, so the device element should fill it (`height: 100%`). For an unknown `kind` or unexpected `details` it shows a generic "Waiting for approval" body with the same buttons.
+`<TaskApproval />` renders an inline card that you can wrap in a dialog. It renders nothing when
+`approval` is `null`. The card shows `device` next to the details from `md` up. Below `md`, a
+Details/Device switch keeps the device mounted in both views so the stream stays connected.
+The slot has a fixed height and clips overflow, so the device element should fill it
+(`height: 100%`). For an unknown `kind` or unexpected `details`, the card shows
+"Waiting for approval" with Approve and Deny buttons.
+
+### User actions on the device
+
+A `user_action` approval asks the user to act on the live device. For a CAPTCHA, the user solves it
+on the phone and selects **Solved, continue**. Pass a `DeviceStream` with `hasControl` in the
+`device` prop so the user can interact with the phone. On mobile, the card opens on the Device view.
+
+```tsx
+<TaskApproval
+  approval={approval}
+  onDecide={decide}
+  device={<DeviceStream streamUrl={streamUrl} tokenProvider={getFreshStreamToken} hasControl />}
+/>
+```
 
 ### Show it as a bottom sheet
 

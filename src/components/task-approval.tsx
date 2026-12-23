@@ -19,6 +19,7 @@ import { cn } from '../lib/cn';
 import {
   formatRemaining,
   parsePaymentCardDetails,
+  parseUserActionDetails,
   remainingMs,
   type ApprovalDecision,
   type PendingApproval,
@@ -42,9 +43,15 @@ export interface TaskApprovalLabels {
   viewSwitch: string;
   details: string;
   device: string;
+  captchaTitle?: string;
+  captchaInstruction?: string;
+  captchaApprove?: string;
+  userActionTitle?: string;
+  userActionApprove?: string;
+  userActionDeny?: string;
 }
 
-const DEFAULT_LABELS: TaskApprovalLabels = {
+const DEFAULT_LABELS: Required<TaskApprovalLabels> = {
   paymentCardTitle: 'Approve payment',
   waiting: 'Waiting for approval',
   card: 'Card',
@@ -57,6 +64,12 @@ const DEFAULT_LABELS: TaskApprovalLabels = {
   viewSwitch: 'Approval view',
   details: 'Details',
   device: 'Device',
+  captchaTitle: 'Solve the CAPTCHA',
+  captchaInstruction: 'Solve it on the phone, then continue.',
+  captchaApprove: 'Solved, continue',
+  userActionTitle: 'Action needed',
+  userActionApprove: 'Done, continue',
+  userActionDeny: 'Cancel task',
 };
 
 export interface TaskApprovalProps {
@@ -143,13 +156,31 @@ function ApprovalCard({
   labels,
   className,
 }: Omit<TaskApprovalProps, 'approval'> & { approval: PendingApproval }) {
-  const [mobileView, setMobileView] = useState<MobileView>('details');
-  useEffect(() => setMobileView('details'), [approval.approvalId]);
-
   const t = { ...DEFAULT_LABELS, ...labels };
   const card = approval.kind === 'payment_card' ? parsePaymentCardDetails(approval.details) : undefined;
-  const title = card ? t.paymentCardTitle : t.waiting;
+  const userAction = approval.kind === 'user_action' ? parseUserActionDetails(approval.details) : undefined;
+  const targetPackage = card?.targetPackage ?? userAction?.targetPackage;
   const hasDevice = !!device;
+  const initialView: MobileView = userAction && hasDevice ? 'device' : 'details';
+  const [mobileView, setMobileView] = useState(initialView);
+  useEffect(() => setMobileView(initialView), [approval.approvalId, initialView]);
+
+  let title = card ? t.paymentCardTitle : t.waiting;
+  let instruction: string | undefined;
+  let approve = t.approve;
+  let deny = t.deny;
+  if (userAction) {
+    deny = t.userActionDeny ?? DEFAULT_LABELS.userActionDeny;
+    if (userAction.reason === 'captcha') {
+      title = t.captchaTitle ?? DEFAULT_LABELS.captchaTitle;
+      instruction = t.captchaInstruction ?? DEFAULT_LABELS.captchaInstruction;
+      approve = t.captchaApprove ?? DEFAULT_LABELS.captchaApprove;
+    } else {
+      title = t.userActionTitle ?? DEFAULT_LABELS.userActionTitle;
+      instruction = userAction.label;
+      approve = t.userActionApprove ?? DEFAULT_LABELS.userActionApprove;
+    }
+  }
 
   return (
     <section
@@ -158,6 +189,7 @@ function ApprovalCard({
     >
       <header className="flex flex-col gap-2">
         <h3 className="text-base font-semibold">{title}</h3>
+        {instruction && <p className="break-words text-sm text-muted-foreground">{instruction}</p>}
         <Countdown expiresAt={approval.expiresAt} labels={t} />
       </header>
       <div
@@ -190,11 +222,11 @@ function ApprovalCard({
         )}
         <div className="flex min-w-0 flex-col gap-4 max-md:contents">
           <div className="max-md:group-data-[mobile-view=device]/approval:hidden">
-            {card && (
+            {targetPackage && (
               <dl className="divide-y divide-border rounded-lg border border-border">
-                <ApprovalFact icon={CreditCard} label={t.card} value={card.card} />
-                <ApprovalFact icon={AppWindow} label={t.app} value={card.targetPackage} />
-                {card.targetHost && <ApprovalFact icon={Globe} label={t.domain} value={card.targetHost} />}
+                {card && <ApprovalFact icon={CreditCard} label={t.card} value={card.card} />}
+                <ApprovalFact icon={AppWindow} label={t.app} value={targetPackage} />
+                {card?.targetHost && <ApprovalFact icon={Globe} label={t.domain} value={card.targetHost} />}
               </dl>
             )}
           </div>
@@ -207,11 +239,11 @@ function ApprovalCard({
             <div className="grid grid-cols-2 gap-2">
               <Button type="button" onClick={() => onDecide('approve')} disabled={isPending}>
                 {isPending && decision === 'approve' ? <Loader2 className="animate-spin" aria-hidden /> : <Check aria-hidden />}
-                {t.approve}
+                {approve}
               </Button>
               <Button type="button" variant="outline" className="text-foreground" onClick={() => onDecide('deny')} disabled={isPending}>
                 {isPending && decision === 'deny' ? <Loader2 className="animate-spin" aria-hidden /> : <X aria-hidden />}
-                {t.deny}
+                {deny}
               </Button>
             </div>
           </div>

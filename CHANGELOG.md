@@ -2,6 +2,11 @@
 
 ## 1.0.0 (unreleased)
 
+### Added
+
+- Show user-action approvals with instructions and controls for continuing or cancelling the task.
+  CAPTCHA approvals open on the phone on mobile when a device stream is provided.
+
 ### Breaking changes
 
 - Remove static `DeviceStream.streamToken` and `RemoteControl.token` props and the

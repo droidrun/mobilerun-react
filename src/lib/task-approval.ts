@@ -8,9 +8,12 @@
  */
 export interface PendingApproval {
   approvalId: string;
-  /** `payment_card` today; new kinds may appear. */
+  /** `payment_card` or `user_action`; new kinds may appear. */
   kind: string;
-  /** payment_card: `{ label?, credentialName?, targetPackage, targetHost? }`. */
+  /**
+   * payment_card: `{ label?, credentialName?, targetPackage, targetHost? }`
+   * user_action: `{ reason, label, targetPackage? }`
+   */
   details: Record<string, unknown>;
   /** ISO 8601. */
   expiresAt: string;
@@ -24,6 +27,12 @@ export interface PaymentCardDetails {
   card: string;
   targetPackage: string;
   targetHost?: string;
+}
+
+export interface UserActionDetails {
+  reason: string;
+  label: string;
+  targetPackage?: string;
 }
 
 const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
@@ -40,6 +49,15 @@ export function parsePaymentCardDetails(details: unknown): PaymentCardDetails | 
   if (!targetPackage || !card) return undefined;
   const targetHost = str(d.targetHost);
   return { card, targetPackage, ...(targetHost ? { targetHost } : {}) };
+}
+
+/** Returns the display fields for `user_action` details, or undefined when invalid. */
+export function parseUserActionDetails(details: unknown): UserActionDetails | undefined {
+  if (typeof details !== 'object' || details === null) return undefined;
+  const { reason, label, targetPackage: rawPackage } = details as Record<string, unknown>;
+  if (typeof reason !== 'string' || typeof label !== 'string') return undefined;
+  const targetPackage = str(rawPackage);
+  return { reason, label, ...(targetPackage ? { targetPackage } : {}) };
 }
 
 /** Milliseconds until `expiresAt` (negative once past); 0 when unparsable. Display only. */
